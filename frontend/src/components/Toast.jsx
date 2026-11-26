@@ -14,17 +14,18 @@ export default function Toast({ message, type = 'info', onClose, duration = 4000
     success: {
       icon: CheckCircle2,
       color: '#10b981',
-      border: 'rgba(16, 185, 129, 0.4)',
     },
     error: {
       icon: AlertCircle,
       color: '#ef4444',
-      border: 'rgba(239, 68, 68, 0.4)',
+    },
+    warning: {
+      icon: AlertCircle,
+      color: '#f59e0b',
     },
     info: {
       icon: Info,
-      color: '#38bdf8',
-      border: 'rgba(56, 189, 248, 0.4)',
+      color: '#2563eb',
     },
   };
 
@@ -35,21 +36,22 @@ export default function Toast({ message, type = 'info', onClose, duration = 4000
     <div
       className="toast"
       style={{
-        borderLeft: `4px solid ${current.color}`,
-        borderColor: current.border,
+        borderLeft: `3px solid ${current.color}`,
       }}
     >
-      <Icon size={18} color={current.color} style={{ flexShrink: 0 }} />
-      <span style={{ flex: 1 }}>{message}</span>
+      <Icon size={16} color={current.color} style={{ flexShrink: 0 }} />
+      <span style={{ flex: 1, fontSize: '12.5px', lineHeight: 1.4 }}>{message}</span>
       <button
         type="button"
         onClick={onClose}
+        aria-label="Dismiss notification"
         style={{
           background: 'none',
           border: 'none',
-          color: '#94a3b8',
+          color: 'var(--text-muted)',
           cursor: 'pointer',
           padding: '2px',
+          display: 'inline-flex',
         }}
       >
         <X size={14} />

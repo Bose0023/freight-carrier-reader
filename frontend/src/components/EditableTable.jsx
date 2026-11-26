@@ -1,22 +1,21 @@
 import React, { useState } from 'react';
-import { 
-  Search, 
-  Plus, 
-  Trash2, 
-  AlertTriangle, 
-  FileSpreadsheet, 
-  FileText, 
+import {
+  Search,
+  Plus,
+  Trash2,
+  AlertTriangle,
+  FileSpreadsheet,
+  FileText,
   Download,
-  CheckCircle,
-  HelpCircle,
+  CheckCircle2,
   Edit2,
-  Check
+  Check,
+  X,
 } from 'lucide-react';
 import ConfidenceBadge from './ConfidenceBadge';
 import { getCurrencySymbol } from '../utils/formatters';
 
 export default function EditableTable({
-  documentId,
   currency = 'USD',
   isDocumentVerified = false,
   items = [],
@@ -26,7 +25,7 @@ export default function EditableTable({
   onExportExcel,
   onExportCsv,
   onExportJson,
-  confidenceThreshold = 80.0
+  confidenceThreshold = 80.0,
 }) {
   const [filterMode, setFilterMode] = useState('all'); // 'all', 'review', 'high'
   const [searchQuery, setSearchQuery] = useState('');
@@ -52,19 +51,14 @@ export default function EditableTable({
     transit_time: '',
   });
 
-  // Filter items
   const filteredItems = items.filter((item) => {
     const isNeedsReview = item.needs_review || item.confidence_score < confidenceThreshold;
-    if (filterMode === 'review' && !isNeedsReview) {
-      return false;
-    }
-    if (filterMode === 'high' && isNeedsReview) {
-      return false;
-    }
+    if (filterMode === 'review' && !isNeedsReview) return false;
+    if (filterMode === 'high' && isNeedsReview) return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const lane = `${item.origin} ${item.destination} ${item.rate_type} ${item.base_rate}`.toLowerCase();
+      const lane = `${item.origin || ''} ${item.destination || ''} ${item.rate_type || ''} ${item.service || ''} ${item.base_rate ?? ''}`.toLowerCase();
       return lane.includes(q);
     }
     return true;
@@ -96,7 +90,18 @@ export default function EditableTable({
     if (!editingCell) return;
     let val = editValue.trim();
 
-    if (['base_rate', 'weight_min', 'weight_max', 'min_weight', 'max_weight', 'minimum_charge', 'handling_fee', 'fuel_surcharge'].includes(field)) {
+    if (
+      [
+        'base_rate',
+        'weight_min',
+        'weight_max',
+        'min_weight',
+        'max_weight',
+        'minimum_charge',
+        'handling_fee',
+        'fuel_surcharge',
+      ].includes(field)
+    ) {
       if (val === '') {
         val = null;
       } else {
@@ -164,266 +169,343 @@ export default function EditableTable({
       fuel_surcharge: newRow.fuel_surcharge ? parseFloat(newRow.fuel_surcharge) : null,
       additional_fees: {
         gst: { value: parseFloat(newRow.gst_percent) || 18.0, unit: '%', basis: 'Taxable value' },
-        gst_percent: parseFloat(newRow.gst_percent) || 18.0
+        gst_percent: parseFloat(newRow.gst_percent) || 18.0,
       },
       currency: currency,
     });
     setIsAddingRow(false);
   };
 
+  const hasExportCallbacks = Boolean(onExportExcel || onExportCsv || onExportJson);
+
   return (
-    <div className="card" style={{ marginTop: '20px' }}>
-      {/* Table Controls */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '20px' }}>
-        {/* Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+    <div className="card" style={{ padding: '16px' }}>
+      {/* Toolbar */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+          marginBottom: '14px',
+        }}
+      >
+        {/* Filter Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           <button
             type="button"
-            className={`btn btn-sm ${filterMode === 'all' ? 'btn-primary' : 'btn-outline'}`}
+            className={`btn btn-xs ${filterMode === 'all' ? 'btn-slate' : 'btn-outline'}`}
             onClick={() => setFilterMode('all')}
           >
-            All Rates ({items.length})
+            All Tiers (<span className="mono tabular-nums">{items.length}</span>)
           </button>
           <button
             type="button"
-            className={`btn btn-sm ${filterMode === 'review' ? 'btn-danger' : 'btn-outline'}`}
+            className={`btn btn-xs ${filterMode === 'review' ? 'btn-danger' : 'btn-outline'}`}
             onClick={() => setFilterMode('review')}
-            style={filterMode !== 'review' && lowConfidenceCount > 0 ? { borderColor: 'rgba(245, 158, 11, 0.5)', color: '#fbbf24' } : {}}
+            style={
+              filterMode !== 'review' && lowConfidenceCount > 0
+                ? { borderColor: 'var(--warning-border)', color: 'var(--warning-text)', backgroundColor: 'var(--warning-bg)' }
+                : {}
+            }
           >
-            <AlertTriangle size={13} />
-            Needs Review ({lowConfidenceCount})
+            <AlertTriangle size={12} />
+            <span>
+              Flagged (<span className="mono tabular-nums">{lowConfidenceCount}</span>)
+            </span>
           </button>
           <button
             type="button"
-            className={`btn btn-sm ${filterMode === 'high' ? 'btn-success' : 'btn-outline'}`}
+            className={`btn btn-xs ${filterMode === 'high' ? 'btn-success' : 'btn-outline'}`}
             onClick={() => setFilterMode('high')}
           >
-            <CheckCircle size={13} />
-            High Confidence ({items.length - lowConfidenceCount})
+            <CheckCircle2 size={12} />
+            <span>
+              Validated (<span className="mono tabular-nums">{items.length - lowConfidenceCount}</span>)
+            </span>
           </button>
         </div>
 
-        {/* Search & Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ position: 'relative', width: '220px' }}>
-            <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+        {/* Search & Row Actions */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', width: '210px' }}>
+            <Search
+              size={13}
+              style={{
+                position: 'absolute',
+                left: '9px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-muted)',
+              }}
+            />
             <input
               type="text"
-              placeholder="Search lane or rate..."
+              placeholder="Filter lane, service, rate..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="form-control"
-              style={{ paddingLeft: '32px', fontSize: '0.82rem', padding: '6px 12px 6px 32px' }}
+              style={{ padding: '5px 10px 5px 28px', fontSize: '12px' }}
             />
           </div>
 
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-xs"
             onClick={() => setIsAddingRow(true)}
+            style={{ padding: '5px 10px' }}
           >
-            <Plus size={14} />
-            <span>Add Row</span>
+            <Plus size={13} />
+            <span>Add Tier</span>
           </button>
 
-          {/* Export Group */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', borderLeft: '1px solid rgba(255,255,255,0.1)', paddingLeft: '10px' }}>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={onExportExcel}
-              title="Export to Excel (.xlsx)"
+          {hasExportCallbacks && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                borderLeft: '1px solid var(--border-color)',
+                paddingLeft: '8px',
+              }}
             >
-              <FileSpreadsheet size={14} color="#10b981" />
-              <span>Excel</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={onExportCsv}
-              title="Export to CSV (.csv)"
-            >
-              <FileText size={14} color="#38bdf8" />
-              <span>CSV</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={onExportJson}
-              title="Export to JSON (.json)"
-            >
-              <Download size={14} color="#a855f7" />
-              <span>JSON</span>
-            </button>
-          </div>
+              {onExportExcel && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-xs"
+                  onClick={onExportExcel}
+                  title="Export Excel (.xlsx)"
+                >
+                  <FileSpreadsheet size={12} />
+                  <span>XLSX</span>
+                </button>
+              )}
+              {onExportCsv && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-xs"
+                  onClick={onExportCsv}
+                  title="Export CSV (.csv)"
+                >
+                  <FileText size={12} />
+                  <span>CSV</span>
+                </button>
+              )}
+              {onExportJson && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-xs"
+                  onClick={onExportJson}
+                  title="Export JSON (.json)"
+                >
+                  <Download size={12} />
+                  <span>JSON</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Inline Add Row Form */}
       {isAddingRow && (
-        <form onSubmit={handleCreateRow} style={{ background: '#0b1120', padding: '16px', borderRadius: '8px', marginBottom: '20px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h4 style={{ fontSize: '0.95rem', color: '#38bdf8' }}>Add New Rate Tier</h4>
-            <button type="button" onClick={() => setIsAddingRow(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}>✕</button>
+        <form
+          onSubmit={handleCreateRow}
+          style={{
+            backgroundColor: 'var(--bg-canvas)',
+            padding: '14px',
+            borderRadius: 'var(--radius-md)',
+            marginBottom: '14px',
+            border: '1px solid var(--border-strong)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '10px',
+            }}
+          >
+            <h4 style={{ fontSize: '12.5px', fontWeight: 600 }}>Insert Rate Tier</h4>
+            <button
+              type="button"
+              onClick={() => setIsAddingRow(false)}
+              className="btn btn-ghost btn-xs"
+              style={{ padding: '2px' }}
+              aria-label="Close add tier form"
+            >
+              <X size={14} />
+            </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '10px' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))',
+              gap: '8px',
+            }}
+          >
             <div>
-              <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Origin</label>
+              <label className="form-label" style={{ fontSize: '11px' }}>Origin</label>
               <input
                 type="text"
                 required
                 value={newRow.origin}
                 onChange={(e) => setNewRow({ ...newRow, origin: e.target.value })}
-                placeholder="e.g. Bhubaneswar"
+                placeholder="Origin"
                 className="form-control"
-                style={{ padding: '6px' }}
+                style={{ padding: '5px 8px', fontSize: '12px' }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Destination</label>
+              <label className="form-label" style={{ fontSize: '11px' }}>Destination</label>
               <input
                 type="text"
                 required
                 value={newRow.destination}
                 onChange={(e) => setNewRow({ ...newRow, destination: e.target.value })}
-                placeholder="e.g. Delhi"
+                placeholder="Destination"
                 className="form-control"
-                style={{ padding: '6px' }}
+                style={{ padding: '5px 8px', fontSize: '12px' }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Service</label>
+              <label className="form-label" style={{ fontSize: '11px' }}>Service</label>
               <input
                 type="text"
                 value={newRow.rate_type}
                 onChange={(e) => setNewRow({ ...newRow, rate_type: e.target.value })}
                 placeholder="Air Express"
                 className="form-control"
-                style={{ padding: '6px' }}
+                style={{ padding: '5px 8px', fontSize: '12px' }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Weight Min</label>
+              <label className="form-label" style={{ fontSize: '11px' }}>Min Wt</label>
               <input
                 type="number"
                 step="any"
                 value={newRow.weight_min}
                 onChange={(e) => setNewRow({ ...newRow, weight_min: e.target.value })}
-                className="form-control"
-                style={{ padding: '6px' }}
+                className="form-control mono tabular-nums"
+                style={{ padding: '5px 8px', fontSize: '12px' }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Weight Max</label>
+              <label className="form-label" style={{ fontSize: '11px' }}>Max Wt</label>
               <input
                 type="number"
                 step="any"
                 value={newRow.weight_max}
                 onChange={(e) => setNewRow({ ...newRow, weight_max: e.target.value })}
-                placeholder="Above"
-                className="form-control"
-                style={{ padding: '6px' }}
+                placeholder="Open"
+                className="form-control mono tabular-nums"
+                style={{ padding: '5px 8px', fontSize: '12px' }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Base Rate ({currencySymbol})</label>
+              <label className="form-label" style={{ fontSize: '11px' }}>
+                Base Rate ({currencySymbol})
+              </label>
               <input
                 type="number"
                 step="any"
                 required
                 value={newRow.base_rate}
                 onChange={(e) => setNewRow({ ...newRow, base_rate: e.target.value })}
-                className="form-control"
-                style={{ padding: '6px' }}
+                className="form-control mono tabular-nums"
+                style={{ padding: '5px 8px', fontSize: '12px' }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Fuel Surcharge (%)</label>
+              <label className="form-label" style={{ fontSize: '11px' }}>FSC (%)</label>
               <input
                 type="number"
                 step="any"
                 value={newRow.fuel_surcharge}
                 onChange={(e) => setNewRow({ ...newRow, fuel_surcharge: e.target.value })}
-                placeholder="18"
-                className="form-control"
-                style={{ padding: '6px' }}
+                className="form-control mono tabular-nums"
+                style={{ padding: '5px 8px', fontSize: '12px' }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.72rem', color: '#94a3b8' }}>GST (%)</label>
+              <label className="form-label" style={{ fontSize: '11px' }}>GST (%)</label>
               <input
                 type="number"
                 step="any"
                 value={newRow.gst_percent}
                 onChange={(e) => setNewRow({ ...newRow, gst_percent: e.target.value })}
-                placeholder="18"
-                className="form-control"
-                style={{ padding: '6px' }}
+                className="form-control mono tabular-nums"
+                style={{ padding: '5px 8px', fontSize: '12px' }}
               />
             </div>
           </div>
-          <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => setIsAddingRow(false)}>Cancel</button>
-            <button type="submit" className="btn btn-primary btn-sm">Save Row</button>
+          <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-xs"
+              onClick={() => setIsAddingRow(false)}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary btn-xs">
+              Insert Row
+            </button>
           </div>
         </form>
       )}
 
-      {/* Main Table */}
-      <div
-        className="table-container"
-        style={{
-          width: '100%',
-          maxWidth: '100%',
-          overflowX: 'auto',
-          overflowY: 'visible',
-          WebkitOverflowScrolling: 'touch',
-          position: 'relative',
-        }}
-      >
-        <table
-          className="data-table"
-          style={{
-            width: 'max-content',
-            minWidth: '100%',
-            tableLayout: 'auto',
-          }}
-        >
+      {/* Structured Rate Table */}
+      <div className="table-container">
+        <table className="data-table" style={{ width: 'max-content', minWidth: '100%' }}>
           <thead>
             <tr>
-              <th style={{ width: '40px', minWidth: '40px', whiteSpace: 'nowrap' }}>#</th>
-              <th style={{ minWidth: '130px', whiteSpace: 'nowrap' }}>Origin</th>
-              <th style={{ minWidth: '130px', whiteSpace: 'nowrap' }}>Destination</th>
-              <th style={{ minWidth: '130px', whiteSpace: 'nowrap' }}>Service</th>
-              <th style={{ minWidth: '120px', whiteSpace: 'nowrap' }}>Weight Slab</th>
-              <th style={{ minWidth: '130px', whiteSpace: 'nowrap' }}>Base Rate ({currencySymbol})</th>
-              <th style={{ minWidth: '120px', whiteSpace: 'nowrap' }}>Fuel Surcharge</th>
-              <th style={{ minWidth: '95px', whiteSpace: 'nowrap' }}>GST</th>
-              <th style={{ minWidth: '130px', whiteSpace: 'nowrap' }}>Confidence</th>
-              <th style={{ minWidth: '130px', whiteSpace: 'nowrap' }}>Extraction Status</th>
-              <th style={{ minWidth: '95px', textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</th>
+              <th style={{ width: '36px' }}>#</th>
+              <th style={{ minWidth: '120px' }}>Origin</th>
+              <th style={{ minWidth: '120px' }}>Destination</th>
+              <th style={{ minWidth: '115px' }}>Service</th>
+              <th style={{ minWidth: '125px' }}>Weight Slab</th>
+              <th style={{ minWidth: '115px', textAlign: 'right' }}>Base Rate ({currencySymbol})</th>
+              <th style={{ minWidth: '90px', textAlign: 'right' }}>FSC %</th>
+              <th style={{ minWidth: '75px', textAlign: 'right' }}>GST %</th>
+              <th style={{ minWidth: '95px' }}>Confidence</th>
+              <th style={{ minWidth: '115px' }}>Validation</th>
+              <th style={{ width: '74px', textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {filteredItems.length === 0 ? (
               <tr>
-                <td colSpan={11} style={{ textAlign: 'center', padding: '40px 16px', color: '#94a3b8' }}>
-                  No rate tiers match your active filter.
+                <td
+                  colSpan={11}
+                  style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)' }}
+                >
+                  No rate tiers match the current filter.
                 </td>
               </tr>
             ) : (
               filteredItems.map((item, idx) => {
                 const isNeedsReview = item.needs_review || item.confidence_score < confidenceThreshold;
                 const fc = item.field_confidence || {};
+                const minVal =
+                  item.min_weight !== undefined && item.min_weight !== null
+                    ? item.min_weight
+                    : item.weight_min ?? 0;
+                const maxVal =
+                  item.max_weight !== undefined && item.max_weight !== null
+                    ? item.max_weight
+                    : item.weight_max ?? 'Above';
+                const gstVal =
+                  item.gst ??
+                  item.additional_fees?.gst?.value ??
+                  item.additional_fees?.gst_percent ??
+                  null;
 
                 return (
-                  <tr
-                    key={item.id}
-                    className={isNeedsReview ? 'row-needs-review' : ''}
-                  >
-                    {/* Index */}
-                    <td style={{ color: '#64748b', fontSize: '0.8rem', fontFamily: 'var(--font-mono)' }}>
-                      {idx + 1}
+                  <tr key={item.id} className={isNeedsReview ? 'row-needs-review' : ''}>
+                    <td className="mono tabular-nums" style={{ color: 'var(--text-muted)', fontSize: '11.5px' }}>
+                      {String(idx + 1).padStart(2, '0')}
                     </td>
 
                     {/* Origin */}
@@ -442,11 +524,11 @@ export default function EditableTable({
                         <div
                           className={`editable-cell ${fc.origin && fc.origin < confidenceThreshold ? 'cell-low-conf' : ''}`}
                           onClick={() => startEdit(item.id, 'origin', item.origin)}
-                          title="Click to edit Origin"
+                          title="Click to edit origin"
                         >
-                          <span style={{ fontWeight: 600 }}>{item.origin || '—'}</span>
+                          <span style={{ fontWeight: 500 }}>{item.origin || '—'}</span>
                           {fc.origin && fc.origin < confidenceThreshold && (
-                            <AlertTriangle size={12} color="#f59e0b" style={{ marginLeft: '4px' }} />
+                            <AlertTriangle size={11} color="#d97706" />
                           )}
                         </div>
                       )}
@@ -468,11 +550,11 @@ export default function EditableTable({
                         <div
                           className={`editable-cell ${fc.destination && fc.destination < confidenceThreshold ? 'cell-low-conf' : ''}`}
                           onClick={() => startEdit(item.id, 'destination', item.destination)}
-                          title="Click to edit Destination"
+                          title="Click to edit destination"
                         >
-                          <span style={{ fontWeight: 600 }}>{item.destination || '—'}</span>
+                          <span style={{ fontWeight: 500 }}>{item.destination || '—'}</span>
                           {fc.destination && fc.destination < confidenceThreshold && (
-                            <AlertTriangle size={12} color="#f59e0b" style={{ marginLeft: '4px' }} />
+                            <AlertTriangle size={11} color="#d97706" />
                           )}
                         </div>
                       )}
@@ -480,7 +562,8 @@ export default function EditableTable({
 
                     {/* Service */}
                     <td>
-                      {editingCell?.itemId === item.id && (editingCell?.field === 'service' || editingCell?.field === 'rate_type') ? (
+                      {editingCell?.itemId === item.id &&
+                        (editingCell?.field === 'service' || editingCell?.field === 'rate_type') ? (
                         <input
                           type="text"
                           autoFocus
@@ -489,17 +572,17 @@ export default function EditableTable({
                           onBlur={() => saveEdit(item.id, 'rate_type')}
                           onKeyDown={(e) => handleKeyDown(e, item.id, 'rate_type')}
                           className="cell-input"
-                          style={{ width: '130px', minWidth: '100px' }}
-                          title="Edit service name"
+                          style={{ width: '115px' }}
                         />
                       ) : (
                         <div
                           className={`editable-cell ${fc.service && fc.service < confidenceThreshold ? 'cell-low-conf' : ''}`}
-                          onClick={() => startEdit(item.id, 'rate_type', item.rate_type || item.service || 'Air Express')}
-                          title="Click to edit Service"
-                          style={{ cursor: 'pointer' }}
+                          onClick={() =>
+                            startEdit(item.id, 'rate_type', item.rate_type || item.service || 'Standard')
+                          }
+                          title="Click to edit service"
                         >
-                          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#e2e8f0' }}>
+                          <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
                             {item.rate_type || item.service || 'Standard'}
                           </span>
                         </div>
@@ -509,7 +592,17 @@ export default function EditableTable({
                     {/* Weight Slab */}
                     <td>
                       {editingCell?.itemId === item.id && editingCell?.field === 'weight_slab' ? (
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(15, 23, 42, 0.95)', padding: '2px 6px', borderRadius: '5px', border: '1px solid #38bdf8' }}>
+                        <div
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            backgroundColor: 'var(--bg-surface)',
+                            padding: '2px 4px',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-focus)',
+                          }}
+                        >
                           <input
                             type="number"
                             step="any"
@@ -517,95 +610,55 @@ export default function EditableTable({
                             value={editMinWeight}
                             onChange={(e) => setEditMinWeight(e.target.value)}
                             onKeyDown={(e) => handleWeightKeyDown(e, item.id)}
-                            className="cell-input"
-                            style={{ width: '52px', padding: '3px 4px', fontSize: '0.85rem', textAlign: 'center' }}
+                            className="cell-input mono tabular-nums"
+                            style={{ width: '48px', padding: '2px 4px', textAlign: 'center' }}
                             placeholder="Min"
-                            title="Minimum weight (min_weight)"
                           />
-                          <span style={{ color: '#94a3b8', fontWeight: 600 }}>-</span>
+                          <span style={{ color: 'var(--text-muted)' }}>-</span>
                           <input
                             type="number"
                             step="any"
                             value={editMaxWeight}
                             onChange={(e) => setEditMaxWeight(e.target.value)}
                             onKeyDown={(e) => handleWeightKeyDown(e, item.id)}
-                            className="cell-input"
-                            style={{ width: '52px', padding: '3px 4px', fontSize: '0.85rem', textAlign: 'center' }}
+                            className="cell-input mono tabular-nums"
+                            style={{ width: '48px', padding: '2px 4px', textAlign: 'center' }}
                             placeholder="Max"
-                            title="Maximum weight (max_weight)"
                           />
-                          <span style={{ color: '#64748b', fontSize: '0.78rem', fontFamily: 'var(--font-mono)' }}>
-                            {item.weight_unit || 'kg'}
-                          </span>
                           <button
                             type="button"
                             onClick={() => saveWeightSlab(item.id)}
-                            style={{
-                              background: '#0284c7',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: '3px',
-                              width: '20px',
-                              height: '20px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              cursor: 'pointer',
-                              fontSize: '11px',
-                              fontWeight: 'bold',
-                              marginLeft: '2px',
-                            }}
-                            title="Save Weight Slab (Enter)"
+                            className="btn btn-primary btn-xs"
+                            style={{ padding: '2px 5px' }}
+                            title="Save weight slab"
                           >
-                            ✓
+                            <Check size={11} />
                           </button>
                           <button
                             type="button"
                             onClick={cancelEdit}
-                            style={{
-                              background: 'rgba(255,255,255,0.1)',
-                              color: '#94a3b8',
-                              border: 'none',
-                              borderRadius: '3px',
-                              width: '20px',
-                              height: '20px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              cursor: 'pointer',
-                              fontSize: '11px',
-                            }}
-                            title="Cancel (Esc)"
+                            className="btn btn-outline btn-xs"
+                            style={{ padding: '2px 5px' }}
+                            title="Cancel"
                           >
-                            ✕
+                            <X size={11} />
                           </button>
                         </div>
                       ) : (
                         <div
                           className={`editable-cell ${fc.weight && fc.weight < confidenceThreshold ? 'cell-low-conf' : ''}`}
-                          onClick={() => {
-                            const minVal = item.min_weight !== undefined && item.min_weight !== null ? item.min_weight : (item.weight_min ?? 0);
-                            const maxVal = item.max_weight !== undefined && item.max_weight !== null ? item.max_weight : (item.weight_max ?? 'Above');
-                            startEditWeightSlab(item.id, minVal, maxVal);
-                          }}
-                          title="Click to edit Weight Slab (both min & max)"
-                          style={{ cursor: 'pointer' }}
+                          onClick={() => startEditWeightSlab(item.id, minVal, maxVal)}
+                          title="Click to edit weight slab"
                         >
-                          {(() => {
-                            const minVal = item.min_weight !== undefined && item.min_weight !== null ? item.min_weight : (item.weight_min ?? 0);
-                            const maxVal = item.max_weight !== undefined && item.max_weight !== null ? item.max_weight : (item.weight_max ?? 'Above');
-                            return (
-                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>
-                                {minVal} - {maxVal} {item.weight_unit || 'kg'}
-                              </span>
-                            );
-                          })()}
+                          <span className="mono tabular-nums" style={{ fontSize: '12px' }}>
+                            {minVal}–{maxVal} {item.weight_unit || 'kg'}
+                          </span>
                         </div>
                       )}
                     </td>
 
                     {/* Base Rate */}
-                    <td>
+                    <td style={{ textAlign: 'right' }}>
                       {editingCell?.itemId === item.id && editingCell?.field === 'base_rate' ? (
                         <input
                           type="number"
@@ -615,24 +668,25 @@ export default function EditableTable({
                           onChange={(e) => setEditValue(e.target.value)}
                           onBlur={() => saveEdit(item.id, 'base_rate')}
                           onKeyDown={(e) => handleKeyDown(e, item.id, 'base_rate')}
-                          className="cell-input"
-                          style={{ width: '85px' }}
+                          className="cell-input mono tabular-nums"
+                          style={{ width: '85px', textAlign: 'right' }}
                         />
                       ) : (
                         <div
                           className={`editable-cell ${fc.base_rate && fc.base_rate < confidenceThreshold ? 'cell-low-conf' : ''}`}
+                          style={{ justifyContent: 'flex-end' }}
                           onClick={() => startEdit(item.id, 'base_rate', item.base_rate)}
-                          title="Click to edit Base Rate"
+                          title="Click to edit base rate"
                         >
-                          <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', fontSize: '0.95rem', color: '#38bdf8' }}>
+                          <span className="mono tabular-nums" style={{ fontWeight: 600 }}>
                             {currencySymbol} {Number(item.base_rate).toFixed(2)}
                           </span>
                         </div>
                       )}
                     </td>
 
-                    {/* Fuel Surcharge (%) */}
-                    <td>
+                    {/* Fuel Surcharge */}
+                    <td style={{ textAlign: 'right' }}>
                       {editingCell?.itemId === item.id && editingCell?.field === 'fuel_surcharge' ? (
                         <input
                           type="number"
@@ -642,41 +696,39 @@ export default function EditableTable({
                           onChange={(e) => setEditValue(e.target.value)}
                           onBlur={() => saveEdit(item.id, 'fuel_surcharge')}
                           onKeyDown={(e) => handleKeyDown(e, item.id, 'fuel_surcharge')}
-                          className="cell-input"
-                          style={{ width: '65px' }}
+                          className="cell-input mono tabular-nums"
+                          style={{ width: '64px', textAlign: 'right' }}
                         />
                       ) : (
                         <div
                           className={`editable-cell ${item.fuel_surcharge === null ? 'cell-low-conf' : ''}`}
+                          style={{ justifyContent: 'flex-end' }}
                           onClick={() => startEdit(item.id, 'fuel_surcharge', item.fuel_surcharge)}
-                          title="Click to edit Fuel Surcharge"
+                          title="Click to edit fuel surcharge"
                         >
                           {item.fuel_surcharge !== null && item.fuel_surcharge !== undefined ? (
-                            <span style={{ fontWeight: 600, color: '#fbbf24', fontFamily: 'var(--font-mono)' }}>
-                              {item.fuel_surcharge}%
+                            <span className="mono tabular-nums" style={{ color: 'var(--text-primary)' }}>
+                              {Number(item.fuel_surcharge).toFixed(1)}%
                             </span>
                           ) : (
-                            <span style={{ color: '#64748b', fontStyle: 'italic', fontSize: '0.78rem' }}>Not specified</span>
+                            <span style={{ color: 'var(--text-placeholder)', fontSize: '11.5px' }}>—</span>
                           )}
                         </div>
                       )}
                     </td>
 
-                    {/* GST (%) */}
-                    <td>
-                      {(() => {
-                        const gstVal = item.gst ?? item.additional_fees?.gst?.value ?? item.additional_fees?.gst_percent ?? null;
-                        return gstVal !== null && gstVal !== undefined ? (
-                          <span style={{ fontWeight: 600, color: '#c084fc', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>
-                            {gstVal}%
-                          </span>
-                        ) : (
-                          <span style={{ color: '#64748b', fontStyle: 'italic', fontSize: '0.78rem' }}>Not specified</span>
-                        );
-                      })()}
+                    {/* GST */}
+                    <td style={{ textAlign: 'right' }}>
+                      {gstVal !== null && gstVal !== undefined ? (
+                        <span className="mono tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                          {Number(gstVal).toFixed(1)}%
+                        </span>
+                      ) : (
+                        <span style={{ color: 'var(--text-placeholder)', fontSize: '11.5px' }}>—</span>
+                      )}
                     </td>
 
-                    {/* Confidence Score */}
+                    {/* Confidence */}
                     <td>
                       <ConfidenceBadge
                         score={item.confidence_score}
@@ -684,45 +736,45 @@ export default function EditableTable({
                       />
                     </td>
 
-                    {/* Review / Verification Status */}
+                    {/* Validation Status */}
                     <td>
                       {item.is_manually_edited ? (
-                        <span className="status-badge status-edited" style={{ fontSize: '0.72rem', padding: '3px 8px' }}>
+                        <span className="status-badge status-edited">
                           <Check size={11} /> Edited
                         </span>
                       ) : isNeedsReview ? (
-                        <span className="status-badge status-needs-review" style={{ fontSize: '0.72rem', padding: '3px 8px' }}>
+                        <span className="status-badge status-needs-review">
                           <AlertTriangle size={11} /> Needs Review
                         </span>
                       ) : isDocumentVerified ? (
-                        <span className="status-badge status-verified" style={{ fontSize: '0.72rem', padding: '3px 8px' }}>
-                          <CheckCircle size={11} /> Verified
+                        <span className="status-badge status-verified">
+                          <CheckCircle2 size={11} /> Verified
                         </span>
                       ) : (
-                        <span className="status-badge status-extracted" style={{ fontSize: '0.72rem', padding: '3px 8px' }}>
-                          Extracted
-                        </span>
+                        <span className="status-badge status-extracted">Parsed</span>
                       )}
                     </td>
 
                     {/* Actions */}
                     <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         <button
                           type="button"
-                          className="btn btn-outline btn-sm"
-                          style={{ padding: '4px 8px' }}
-                          onClick={() => startEdit(item.id, 'rate_type', item.rate_type || item.service || 'Air Express')}
-                          title="Edit Service"
+                          className="btn btn-ghost btn-xs"
+                          style={{ padding: '4px' }}
+                          onClick={() =>
+                            startEdit(item.id, 'rate_type', item.rate_type || item.service || 'Standard')
+                          }
+                          title="Edit service"
                         >
                           <Edit2 size={12} />
                         </button>
                         <button
                           type="button"
-                          className="btn btn-danger btn-sm"
-                          style={{ padding: '4px 8px' }}
+                          className="btn btn-ghost btn-xs"
+                          style={{ padding: '4px', color: '#dc2626' }}
                           onClick={() => onDeleteItem(item.id)}
-                          title="Delete rate tier"
+                          title="Delete tier"
                         >
                           <Trash2 size={12} />
                         </button>
@@ -735,9 +787,22 @@ export default function EditableTable({
           </tbody>
         </table>
       </div>
-      <div style={{ marginTop: '12px', fontSize: '0.75rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <HelpCircle size={13} />
-        <span>Tip: Click on Origin, Destination, Service, Weight Slab, Base Rate, FSC%, or GST to edit inline. Press Enter to save.</span>
+
+      <div
+        style={{
+          marginTop: '10px',
+          fontSize: '11.5px',
+          color: 'var(--text-muted)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '8px',
+        }}
+      >
+        <span>Click any lane, service, weight slab, base rate, or FSC cell to edit inline.</span>
+        <span className="mono" style={{ fontSize: '11px' }}>
+          Enter to save · Esc to cancel
+        </span>
       </div>
     </div>
   );

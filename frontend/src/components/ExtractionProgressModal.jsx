@@ -1,50 +1,95 @@
-import React, { useState, useEffect } from 'react';
-import { Loader2, CheckCircle, Sparkles, AlertTriangle } from 'lucide-react';
+import React from 'react';
+import { Loader2, CheckCircle2, AlertTriangle, FileText } from 'lucide-react';
 
-export default function ExtractionProgressModal({ isOpen, filename, currentStep = 1, error = null, onClose }) {
+export default function ExtractionProgressModal({
+  isOpen,
+  filename,
+  currentStep = 1,
+  error = null,
+  onClose,
+}) {
   if (!isOpen) return null;
 
   const steps = [
-    { num: 1, title: 'Document Ingestion & Parsing', desc: 'Extracting text and tables from file format' },
-    { num: 2, title: 'Carrier & Surcharges Recognition', desc: 'Detecting carrier, service mode, currency, FSC, handling fees' },
-    { num: 3, title: 'Rate Matrix Reconstruction', desc: 'Mapping origins, destinations, weight tiers & base rates' },
-    { num: 4, title: 'AI Confidence & Flagging', desc: 'Calculating field confidence & flagging low-confidence values' },
+    { num: 1, code: '01', title: 'File Queued', desc: 'Validating file header, MIME type, and buffer integrity' },
+    { num: 2, code: '02', title: 'Text / OCR Extraction', desc: 'Reading tabular cells, PDF text streams, or OCR blocks' },
+    { num: 3, code: '03', title: 'Schema Mapping', desc: 'Normalizing lanes, weight break slabs, surcharges, and currency' },
+    { num: 4, code: '04', title: 'Validation', desc: 'Computing field confidence scores and flagging review rows' },
   ];
 
   return (
     <div className="modal-overlay">
-      <div className="modal-card" style={{ maxWidth: '520px' }}>
+      <div className="modal-card" style={{ maxWidth: '480px' }}>
         <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(2,132,199,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
-              <Sparkles size={18} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+            <div
+              style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--bg-subtle)',
+                border: '1px solid var(--border-color)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--text-primary)',
+                flexShrink: 0,
+              }}
+            >
+              <FileText size={15} />
             </div>
-            <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Extracting Rate Card</h3>
-              <p style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{filename}</p>
+            <div style={{ minWidth: 0 }}>
+              <h3 style={{ fontSize: '14px', fontWeight: 600, margin: 0 }}>
+                Rate Card Extraction Pipeline
+              </h3>
+              <p
+                className="mono"
+                style={{
+                  fontSize: '11.5px',
+                  color: 'var(--text-muted)',
+                  marginTop: '2px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {filename}
+              </p>
             </div>
           </div>
         </div>
 
-        <div className="modal-body" style={{ padding: '24px' }}>
+        <div className="modal-body">
           {error ? (
-            <div style={{ textAlign: 'center', padding: '20px 0' }}>
-              <div style={{ width: '54px', height: '54px', borderRadius: '50%', background: 'rgba(239, 68, 68, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444', margin: '0 auto 16px' }}>
-                <AlertTriangle size={28} />
-              </div>
-              <h4 style={{ color: '#f87171', marginBottom: '8px' }}>Extraction Failed</h4>
-              <p style={{ fontSize: '0.85rem', color: '#94a3b8' }}>{error}</p>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ marginTop: '20px' }}
-                onClick={onClose}
+            <div style={{ padding: '12px 0', textAlign: 'center' }}>
+              <div
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'var(--danger-bg)',
+                  border: '1px solid var(--danger-border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--danger-text)',
+                  margin: '0 auto 12px',
+                }}
               >
-                Close
+                <AlertTriangle size={20} />
+              </div>
+              <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '6px' }}>
+                Extraction Failed
+              </h4>
+              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
+                {error}
+              </p>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+                Dismiss
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {steps.map((s) => {
                 const isDone = currentStep > s.num;
                 const isCurrent = currentStep === s.num;
@@ -54,41 +99,63 @@ export default function ExtractionProgressModal({ isOpen, filename, currentStep 
                     style={{
                       display: 'flex',
                       alignItems: 'flex-start',
-                      gap: '14px',
-                      opacity: isDone || isCurrent ? 1 : 0.4,
-                      transition: 'all 0.3s ease',
+                      gap: '12px',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-md)',
+                      border: `1px solid ${isCurrent ? 'var(--accent-border)' : 'var(--border-color)'}`,
+                      backgroundColor: isCurrent ? 'var(--accent-bg)' : 'var(--bg-canvas)',
+                      opacity: isDone || isCurrent ? 1 : 0.55,
                     }}
                   >
                     <div
                       style={{
-                        width: '28px',
-                        height: '28px',
-                        borderRadius: '50%',
+                        width: '24px',
+                        height: '24px',
+                        borderRadius: 'var(--radius-sm)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         flexShrink: 0,
-                        background: isDone
-                          ? '#10b981'
+                        backgroundColor: isDone
+                          ? 'var(--success-bg)'
                           : isCurrent
-                          ? '#0284c7'
-                          : 'rgba(255,255,255,0.06)',
-                        color: '#fff',
+                          ? 'var(--accent)'
+                          : 'var(--bg-surface)',
+                        border: `1px solid ${
+                          isDone
+                            ? 'var(--success-border)'
+                            : isCurrent
+                            ? 'var(--accent)'
+                            : 'var(--border-color)'
+                        }`,
+                        color: isDone
+                          ? 'var(--success-text)'
+                          : isCurrent
+                          ? '#ffffff'
+                          : 'var(--text-muted)',
                       }}
                     >
                       {isDone ? (
-                        <CheckCircle size={16} />
+                        <CheckCircle2 size={14} />
                       ) : isCurrent ? (
-                        <Loader2 size={16} className="animate-spin" style={{ animation: 'spin 1s linear infinite' }} />
+                        <Loader2 size={14} className="spin-animation" />
                       ) : (
-                        <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>{s.num}</span>
+                        <span className="mono" style={{ fontSize: '10.5px', fontWeight: 600 }}>
+                          {s.code}
+                        </span>
                       )}
                     </div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '0.9rem', fontWeight: 600, color: isCurrent ? '#38bdf8' : '#f8fafc' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          color: isCurrent ? 'var(--accent)' : 'var(--text-primary)',
+                        }}
+                      >
                         {s.title}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '2px' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                         {s.desc}
                       </div>
                     </div>
@@ -96,13 +163,21 @@ export default function ExtractionProgressModal({ isOpen, filename, currentStep 
                 );
               })}
 
-              <div style={{ marginTop: '12px', background: 'rgba(255,255,255,0.04)', borderRadius: '8px', height: '6px', overflow: 'hidden' }}>
+              <div
+                style={{
+                  marginTop: '4px',
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderRadius: 'var(--radius-xs)',
+                  height: '4px',
+                  overflow: 'hidden',
+                }}
+              >
                 <div
                   style={{
                     height: '100%',
-                    background: 'linear-gradient(90deg, #0284c7, #38bdf8)',
+                    backgroundColor: 'var(--accent)',
                     width: `${Math.min(100, (currentStep / 4) * 100)}%`,
-                    transition: 'width 0.4s ease',
+                    transition: 'width 0.3s ease',
                   }}
                 />
               </div>
@@ -110,12 +185,6 @@ export default function ExtractionProgressModal({ isOpen, filename, currentStep 
           )}
         </div>
       </div>
-      <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
     </div>
   );
 }

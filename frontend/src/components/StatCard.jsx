@@ -1,30 +1,22 @@
 import React from 'react';
 
-export default function StatCard({ title, value, subtitle, icon: Icon, color = '#0284c7', onClick }) {
+export default function StatCard({ title, value, subtitle, icon: Icon, onClick }) {
   return (
     <div
-      className="stat-card"
+      className={`kpi-cell ${onClick ? 'is-clickable' : ''}`}
       onClick={onClick}
-      style={{ cursor: onClick ? 'pointer' : 'default' }}
+      style={{
+        backgroundColor: 'var(--bg-surface)',
+        border: '1px solid var(--border-color)',
+        borderRadius: 'var(--radius-lg)',
+      }}
     >
-      <div className="stat-info">
+      <div className="kpi-label">
         <span>{title}</span>
-        <h3>{value}</h3>
-        {subtitle && (
-          <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '6px' }}>
-            {subtitle}
-          </p>
-        )}
+        {Icon && <Icon size={14} color="var(--text-muted)" />}
       </div>
-      <div
-        className="stat-icon-box"
-        style={{
-          background: `${color}18`,
-          color: color,
-        }}
-      >
-        <Icon size={22} />
-      </div>
+      <div className="kpi-value">{value}</div>
+      {subtitle && <div className="kpi-meta">{subtitle}</div>}
     </div>
   );
 }

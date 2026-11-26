@@ -4,6 +4,7 @@ import Navbar from './components/Navbar';
 import Toast from './components/Toast';
 
 import Dashboard from './pages/Dashboard';
+import AnalyticsPage from './pages/AnalyticsPage';
 import RateCalculatorPage from './pages/RateCalculatorPage';
 import UploadPage from './pages/UploadPage';
 import DocumentDetails from './pages/DocumentDetails';
@@ -14,27 +15,36 @@ import ProfilePage from './pages/ProfilePage';
 import { api } from './api/client';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('dashboard'); // dashboard, calculator, calc-history, upload, details, history, settings, profile
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedDocId, setSelectedDocId] = useState(null);
   const [pendingReviews, setPendingReviews] = useState(0);
   const [toasts, setToasts] = useState([]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Fetch pending review counts for the badge
   const refreshReviewCount = async () => {
     try {
       const analytics = await api.getDashboardAnalytics();
       setPendingReviews(analytics.pending_reviews || 0);
     } catch {
-      // ignore
+      // ignore background badge refresh errors
     }
   };
 
   useEffect(() => {
-    refreshReviewCount();
+    let active = true;
+    api
+      .getDashboardAnalytics()
+      .then((analytics) => {
+        if (active) setPendingReviews(analytics.pending_reviews || 0);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [activeTab]);
 
   const showNotification = (message, type = 'info') => {
-    const id = Date.now();
+    const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
   };
 
@@ -44,27 +54,48 @@ export default function App() {
 
   return (
     <div className="app-container">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(9, 9, 11, 0.35)',
+            zIndex: 35,
+          }}
+        />
+      )}
+
       {/* Fixed Sidebar */}
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={(tab) => {
-          setActiveTab(tab);
-        }}
+        setActiveTab={(tab) => setActiveTab(tab)}
         pendingReviews={pendingReviews}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      {/* Main Content Layout */}
+      {/* Main Workspace Wrapper */}
       <div className="main-wrapper">
         <Navbar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           onRefresh={refreshReviewCount}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        {/* Dynamic Page Views */}
         <main>
           {activeTab === 'dashboard' && (
             <Dashboard
+              setActiveTab={setActiveTab}
+              setSelectedDocId={setSelectedDocId}
+              onNotify={showNotification}
+            />
+          )}
+
+          {activeTab === 'analytics' && (
+            <AnalyticsPage
               setActiveTab={setActiveTab}
               setSelectedDocId={setSelectedDocId}
               onNotify={showNotification}
@@ -110,21 +141,13 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'settings' && (
-            <SettingsPage
-              onNotify={showNotification}
-            />
-          )}
+          {activeTab === 'settings' && <SettingsPage onNotify={showNotification} />}
 
-          {activeTab === 'profile' && (
-            <ProfilePage
-              onNotify={showNotification}
-            />
-          )}
+          {activeTab === 'profile' && <ProfilePage onNotify={showNotification} />}
         </main>
       </div>
 
-      {/* Toast Notification Container */}
+      {/* Toast Container */}
       <div className="toast-container">
         {toasts.map((toast) => (
           <Toast

@@ -1,30 +1,24 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  ArrowLeft, 
-  CheckCircle, 
-  FileSpreadsheet, 
-  FileText, 
-  RefreshCw, 
-  Edit3, 
-  Save, 
-  Copy, 
-  Check, 
-  X, 
-  AlertTriangle, 
-  Info, 
-  ShieldCheck, 
-  FileDown, 
-  Fuel, 
-  Receipt, 
-  PackageCheck,
-  Archive,
-  Clock
+import {
+  ArrowLeft,
+  CheckCircle2,
+  FileSpreadsheet,
+  RefreshCw,
+  Edit3,
+  Save,
+  Copy,
+  Check,
+  X,
+  AlertTriangle,
+  Info,
+  ShieldCheck,
+  FileDown,
+  Clock,
 } from 'lucide-react';
 import EditableTable from '../components/EditableTable';
 import { api } from '../api/client';
 import { getCurrencySymbol, formatExtractedAt } from '../utils/formatters';
 
-// Professional Date Formatter for Validity Periods
 function formatValidityPeriod(start, end) {
   const formatSingleDate = (d) => {
     if (!d || d === 'N/A' || d === 'null' || d === 'None' || d === 'undefined') return null;
@@ -44,47 +38,23 @@ function formatValidityPeriod(start, end) {
   const startFormatted = formatSingleDate(start);
   const endFormatted = formatSingleDate(end);
 
-  if (startFormatted && endFormatted) {
-    return `${startFormatted} – ${endFormatted}`;
-  }
-  if (startFormatted) {
-    return `${startFormatted} – Not specified`;
-  }
-  if (endFormatted) {
-    return `Not specified – ${endFormatted}`;
-  }
+  if (startFormatted && endFormatted) return `${startFormatted} – ${endFormatted}`;
+  if (startFormatted) return `${startFormatted} – Open`;
+  if (endFormatted) return `Open – ${endFormatted}`;
   return null;
 }
 
 export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
   const [doc, setDoc] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState('table'); // 'table' or 'raw_text'
+  const [leftPaneTab, setLeftPaneTab] = useState('metadata'); // 'metadata' | 'raw_text'
   const [copiedRaw, setCopiedRaw] = useState(false);
 
-  // Edit Metadata Modal State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isSavingMeta, setIsSavingMeta] = useState(false);
   const [metaForm, setMetaForm] = useState({});
   const [metaErrors, setMetaErrors] = useState({});
-
-  // Extraction Details Modal State
   const [isExtractionDetailsOpen, setIsExtractionDetailsOpen] = useState(false);
-
-  const fetchDocument = async () => {
-    try {
-      setLoading(true);
-      const data = await api.getDocument(docId);
-      setDoc(data);
-      initializeMetaForm(data);
-    } catch (err) {
-      if (onNotify) {
-        onNotify(`Failed to fetch rate card: ${err.message}`, 'error');
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const initializeMetaForm = (data) => {
     setMetaForm({
@@ -93,23 +63,66 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
       currency: data.currency || 'INR',
       effective_date: data.effective_date || data.validity_start || '',
       expiry_date: data.expiry_date || data.validity_end || '',
-      fuel_surcharge_percent: data.fuel_surcharge_percent !== null && data.fuel_surcharge_percent !== undefined ? String(data.fuel_surcharge_percent) : '',
-      handling_fee: data.handling_fee !== null && data.handling_fee !== undefined ? String(data.handling_fee) : '',
-      minimum_charge: data.minimum_charge !== null && data.minimum_charge !== undefined ? String(data.minimum_charge) : '',
+      fuel_surcharge_percent:
+        data.fuel_surcharge_percent !== null && data.fuel_surcharge_percent !== undefined
+          ? String(data.fuel_surcharge_percent)
+          : '',
+      handling_fee:
+        data.handling_fee !== null && data.handling_fee !== undefined
+          ? String(data.handling_fee)
+          : '',
+      minimum_charge:
+        data.minimum_charge !== null && data.minimum_charge !== undefined
+          ? String(data.minimum_charge)
+          : '',
       dimensional_factor: data.dimensional_factor || '',
     });
     setMetaErrors({});
   };
 
-  useEffect(() => {
-    if (docId) {
-      fetchDocument();
-    } else {
+  const fetchDocument = async () => {
+    try {
+      setLoading(true);
+      const data = await api.getDocument(docId);
+      setDoc(data);
+      initializeMetaForm(data);
+    } catch (err) {
+      if (onNotify) onNotify(`Failed to fetch rate card: ${err.message}`, 'error');
+    } finally {
       setLoading(false);
     }
-  }, [docId]);
+  };
 
-  // Open Edit Metadata Modal
+  useEffect(() => {
+    let active = true;
+    if (!docId) {
+      Promise.resolve().then(() => {
+        if (active) setLoading(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    api
+      .getDocument(docId)
+      .then((data) => {
+        if (!active) return;
+        setDoc(data);
+        initializeMetaForm(data);
+      })
+      .catch((err) => {
+        if (active && onNotify) onNotify(`Failed to fetch rate card: ${err.message}`, 'error');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [docId, onNotify]);
+
   const openEditModal = () => {
     if (doc) {
       initializeMetaForm(doc);
@@ -117,7 +130,6 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
     }
   };
 
-  // Validate and Save Metadata
   const handleSaveMetadata = async (e) => {
     if (e) e.preventDefault();
     const errors = {};
@@ -125,19 +137,16 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
     if (!metaForm.carrier_name.trim()) {
       errors.carrier_name = 'Carrier name is required';
     }
-
     if (metaForm.fuel_surcharge_percent !== '' && isNaN(Number(metaForm.fuel_surcharge_percent))) {
       errors.fuel_surcharge_percent = 'Must be a valid number';
     } else if (Number(metaForm.fuel_surcharge_percent) < 0) {
       errors.fuel_surcharge_percent = 'Cannot be negative';
     }
-
     if (metaForm.minimum_charge !== '' && isNaN(Number(metaForm.minimum_charge))) {
       errors.minimum_charge = 'Must be a valid number';
     } else if (Number(metaForm.minimum_charge) < 0) {
       errors.minimum_charge = 'Cannot be negative';
     }
-
     if (metaForm.handling_fee !== '' && isNaN(Number(metaForm.handling_fee))) {
       errors.handling_fee = 'Must be a valid number';
     } else if (Number(metaForm.handling_fee) < 0) {
@@ -159,7 +168,8 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
         expiry_date: metaForm.expiry_date.trim() || null,
         validity_start: metaForm.effective_date.trim() || null,
         validity_end: metaForm.expiry_date.trim() || null,
-        fuel_surcharge_percent: metaForm.fuel_surcharge_percent !== '' ? parseFloat(metaForm.fuel_surcharge_percent) : null,
+        fuel_surcharge_percent:
+          metaForm.fuel_surcharge_percent !== '' ? parseFloat(metaForm.fuel_surcharge_percent) : null,
         handling_fee: metaForm.handling_fee !== '' ? parseFloat(metaForm.handling_fee) : null,
         minimum_charge: metaForm.minimum_charge !== '' ? parseFloat(metaForm.minimum_charge) : null,
         dimensional_factor: metaForm.dimensional_factor.trim() || null,
@@ -168,13 +178,9 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
       const updated = await api.updateDocument(docId, payload);
       setDoc(updated);
       setIsEditModalOpen(false);
-      if (onNotify) {
-        onNotify('Rate card metadata updated successfully', 'success');
-      }
+      if (onNotify) onNotify('Schedule metadata updated', 'success');
     } catch (err) {
-      if (onNotify) {
-        onNotify(`Update failed: ${err.message}`, 'error');
-      }
+      if (onNotify) onNotify(`Update failed: ${err.message}`, 'error');
     } finally {
       setIsSavingMeta(false);
     }
@@ -184,13 +190,9 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
     try {
       const verified = await api.verifyDocument(docId);
       setDoc(verified);
-      if (onNotify) {
-        onNotify('Rate card verified and locked!', 'success');
-      }
+      if (onNotify) onNotify('Schedule verified and locked', 'success');
     } catch (err) {
-      if (onNotify) {
-        onNotify(`Verification failed: ${err.message}`, 'error');
-      }
+      if (onNotify) onNotify(`Verification failed: ${err.message}`, 'error');
     }
   };
 
@@ -201,13 +203,9 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
         ...prev,
         items: prev.items.map((it) => (it.id === itemId ? updated : it)),
       }));
-      if (onNotify) {
-        onNotify('Rate tier saved', 'info');
-      }
+      if (onNotify) onNotify('Rate tier saved', 'info');
     } catch (err) {
-      if (onNotify) {
-        onNotify(`Save failed: ${err.message}`, 'error');
-      }
+      if (onNotify) onNotify(`Save failed: ${err.message}`, 'error');
     }
   };
 
@@ -218,40 +216,32 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
         ...prev,
         items: [...prev.items, newItem],
       }));
-      if (onNotify) {
-        onNotify('New rate tier added', 'success');
-      }
+      if (onNotify) onNotify('Rate tier inserted', 'success');
     } catch (err) {
-      if (onNotify) {
-        onNotify(`Failed to add item: ${err.message}`, 'error');
-      }
+      if (onNotify) onNotify(`Failed to add item: ${err.message}`, 'error');
     }
   };
 
   const handleDeleteItem = async (itemId) => {
-    if (!window.confirm('Are you sure you want to delete this rate tier?')) return;
+    if (!window.confirm('Delete this rate tier from the schedule?')) return;
     try {
       await api.deleteItem(docId, itemId);
       setDoc((prev) => ({
         ...prev,
         items: prev.items.filter((it) => it.id !== itemId),
       }));
-      if (onNotify) {
-        onNotify('Rate tier deleted', 'info');
-      }
+      if (onNotify) onNotify('Rate tier deleted', 'info');
     } catch (err) {
-      if (onNotify) {
-        onNotify(`Delete failed: ${err.message}`, 'error');
-      }
+      if (onNotify) onNotify(`Delete failed: ${err.message}`, 'error');
     }
   };
 
   const handleReextract = async () => {
     try {
-      if (onNotify) onNotify('Re-extracting document...', 'info');
+      if (onNotify) onNotify('Re-running extraction pipeline...', 'info');
       await api.triggerExtraction(docId);
       await fetchDocument();
-      if (onNotify) onNotify('Re-extraction complete!', 'success');
+      if (onNotify) onNotify('Extraction completed', 'success');
     } catch (err) {
       if (onNotify) onNotify(`Re-extraction failed: ${err.message}`, 'error');
     }
@@ -262,11 +252,10 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
       navigator.clipboard.writeText(doc.raw_text);
       setCopiedRaw(true);
       setTimeout(() => setCopiedRaw(false), 2000);
-      if (onNotify) onNotify('Raw document text copied to clipboard', 'info');
+      if (onNotify) onNotify('Source text copied to clipboard', 'info');
     }
   };
 
-  // Structured Categorization of Additional Charges & Taxes
   const categorizedCharges = useMemo(() => {
     const rawSurcharges = doc?.field_confidences?.surcharges || {};
     const carrierSurcharges = [];
@@ -278,7 +267,6 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
       const lowerKey = key.toLowerCase();
       const lowerName = (charge.charge_name || '').toLowerCase();
 
-      // Taxes (GST, VAT, Sales Tax, Service Tax)
       if (
         lowerKey.includes('gst') ||
         lowerKey.includes('tax') ||
@@ -288,9 +276,7 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
         lowerName.includes('vat')
       ) {
         taxes.push({ key, ...charge });
-      }
-      // Carrier operational surcharges (Fuel, Remote area, ODA, Residential, Peak)
-      else if (
+      } else if (
         lowerKey.includes('fuel') ||
         lowerKey.includes('remote') ||
         lowerKey.includes('oda') ||
@@ -305,9 +291,7 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
         lowerName.includes('residential')
       ) {
         carrierSurcharges.push({ key, ...charge });
-      }
-      // Accessorials / Value-Added Services (COD, Insurance, Handling, etc.)
-      else {
+      } else {
         otherCharges.push({ key, ...charge });
       }
     });
@@ -316,30 +300,40 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
       carrierSurcharges,
       taxes,
       otherCharges,
-      totalCount: carrierSurcharges.length + taxes.length + otherCharges.length
+      totalCount: carrierSurcharges.length + taxes.length + otherCharges.length,
     };
   }, [doc]);
 
-  const lowConfidenceCount = doc?.items?.filter((it) => it.needs_review || it.confidence_score < 80.0).length || 0;
+  const lowConfidenceCount =
+    doc?.items?.filter((it) => it.needs_review || it.confidence_score < 80.0).length || 0;
   const totalTiers = doc?.items?.length || 0;
 
-  // Real backend validated tiers count: tier must strictly pass validation
   const validatedTiers = useMemo(() => {
     if (!doc?.items) return 0;
     return doc.items.filter((it) => {
       if (doc.status === 'verified') return true;
       if (it.is_manually_edited) return true;
-      return !it.needs_review && (it.confidence_score !== null && it.confidence_score !== undefined ? it.confidence_score >= 80.0 : false);
+      return (
+        !it.needs_review &&
+        (it.confidence_score !== null && it.confidence_score !== undefined
+          ? it.confidence_score >= 80.0
+          : false)
+      );
     }).length;
   }, [doc]);
 
-  // Real backend errors count: document errors plus any structural row errors
   const extractionErrors = useMemo(() => {
     let count = 0;
     if (doc?.status === 'failed' || doc?.error_message) count += 1;
     if (doc?.items) {
       doc.items.forEach((it) => {
-        if (!it.origin || !it.destination || it.base_rate === null || it.base_rate === undefined || isNaN(Number(it.base_rate))) {
+        if (
+          !it.origin ||
+          !it.destination ||
+          it.base_rate === null ||
+          it.base_rate === undefined ||
+          isNaN(Number(it.base_rate))
+        ) {
           count += 1;
         }
       });
@@ -347,7 +341,6 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
     return count;
   }, [doc]);
 
-  // Consistent status terminology: Extracted, Needs Review, Verified, Edited, Extraction Failed, No Rate Tiers Detected
   const documentStatus = useMemo(() => {
     if (doc?.status === 'verified') return 'Verified';
     if (doc?.status === 'Extraction Failed' || doc?.status === 'failed') return 'Extraction Failed';
@@ -358,43 +351,80 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
     return 'Extracted';
   }, [doc, lowConfidenceCount, totalTiers]);
 
-  // Extraction Method Label
   const getExtractorDisplayInfo = (extractor) => {
     const ext = (extractor || '').toLowerCase();
     if (ext === 'gemini') {
-      return { label: 'AI Extracted (Gemini Pro)', isAI: true, type: 'LLM Multimodal' };
+      return { label: 'Gemini LLM', type: 'Multimodal Parser' };
     }
     if (ext === 'openai') {
-      return { label: 'AI Extracted (GPT-4o)', isAI: true, type: 'LLM Document Parsing' };
+      return { label: 'OpenAI GPT', type: 'Structured JSON Parser' };
     }
-    return { label: 'Automated Heuristic Extraction', isAI: false, type: 'Deterministic Parsing Engine' };
+    return { label: 'Deterministic Engine', type: 'Rule & Matrix Parser' };
   };
 
   if (loading) {
     return (
-      <div className="page-content" style={{ textAlign: 'center', padding: '100px 0' }}>
-        <RefreshCw size={36} className="animate-spin" style={{ color: '#38bdf8', animation: 'spin 1s linear infinite' }} />
-        <p style={{ marginTop: '16px', color: '#94a3b8' }}>Loading rate card details...</p>
+      <div className="page-content">
+        <div className="skeleton-line" style={{ height: '28px', width: '260px', marginBottom: '16px' }} />
+        <div className="kpi-strip" style={{ height: '84px', marginBottom: '20px' }}>
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="kpi-cell">
+              <div className="skeleton-line" style={{ height: '12px', width: '60%' }} />
+              <div className="skeleton-line" style={{ height: '22px', width: '40%' }} />
+            </div>
+          ))}
+        </div>
+        <div className="audit-workbench-grid">
+          <div className="card" style={{ height: '420px' }}>
+            <div className="skeleton-line" style={{ height: '16px', width: '50%', marginBottom: '14px' }} />
+            {[1, 2, 3, 4, 5].map((r) => (
+              <div key={r} className="skeleton-line" style={{ height: '32px', width: '100%', marginBottom: '10px' }} />
+            ))}
+          </div>
+          <div className="card" style={{ height: '420px' }}>
+            <div className="skeleton-line" style={{ height: '16px', width: '40%', marginBottom: '14px' }} />
+            {[1, 2, 3, 4, 5, 6].map((r) => (
+              <div key={r} className="skeleton-line" style={{ height: '36px', width: '100%', marginBottom: '8px' }} />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!doc) {
     return (
-      <div className="page-content" style={{ textAlign: 'center', padding: '80px 0' }}>
-        <div style={{ width: '56px', height: '56px', borderRadius: '14px', background: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', color: '#f87171' }}>
-          <AlertTriangle size={28} />
+      <div className="page-content">
+        <div className="card" style={{ maxWidth: '460px', margin: '48px auto', textAlign: 'center', padding: '36px 24px' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--danger-bg)',
+              border: '1px solid var(--danger-border)',
+              color: 'var(--danger-text)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 12px',
+            }}
+          >
+            <AlertTriangle size={20} />
+          </div>
+          <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '6px' }}>Rate schedule not found</h3>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '18px' }}>
+            Select a carrier schedule from the repository or ingest a new document.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setActiveTab('history')}
+          >
+            <ArrowLeft size={13} />
+            <span>Back to Carrier Schedules</span>
+          </button>
         </div>
-        <h3 style={{ color: '#f8fafc', fontWeight: 700 }}>Rate card not found</h3>
-        <p style={{ color: '#94a3b8', marginBottom: '20px' }}>The requested document could not be loaded or was deleted.</p>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => setActiveTab('history')}
-        >
-          <ArrowLeft size={14} />
-          <span>Back to Archive</span>
-        </button>
       </div>
     );
   }
@@ -406,64 +436,50 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
   );
   const extractorInfo = getExtractorDisplayInfo(doc.extractor_used);
 
-  // Render a single surcharge / tax / accessorial card with natural, non-truncated wrapping
   const renderChargeCard = (sVal) => {
     let displayVal = sVal.raw_rate;
     if (!displayVal) {
       if (sVal.unit === '%') {
         displayVal = sVal.basis ? `${sVal.value}% of ${sVal.basis.toLowerCase()}` : `${sVal.value}%`;
       } else if (sVal.charge_type === 'monetary') {
-        displayVal = sVal.basis && sVal.basis.toLowerCase().includes('shipment')
-          ? `${currSym}${Number(sVal.value).toLocaleString()}/shipment`
-          : `${currSym}${Number(sVal.value).toLocaleString()}`;
+        displayVal =
+          sVal.basis && sVal.basis.toLowerCase().includes('shipment')
+            ? `${currSym}${Number(sVal.value).toLocaleString()}/shipment`
+            : `${currSym}${Number(sVal.value).toLocaleString()}`;
       } else {
         displayVal = `${sVal.value}`;
       }
     }
 
-    const isPercent = sVal.unit === '%' || (typeof displayVal === 'string' && displayVal.includes('%'));
-    const basisAlreadyInRate = sVal.basis && typeof displayVal === 'string' && displayVal.toLowerCase().includes(sVal.basis.toLowerCase());
-
     return (
       <div key={sVal.key} className="charge-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
-          <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px', marginBottom: '4px' }}>
+          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>
             {sVal.charge_name}
           </span>
           {sVal.unit && (
-            <span style={{ fontSize: '0.68rem', color: '#cbd5e1', background: 'rgba(255,255,255,0.06)', padding: '2px 6px', borderRadius: '4px', fontWeight: 500, whiteSpace: 'nowrap' }}>
-              {sVal.unit === '%' ? 'Rate %' : 'Flat Fee'}
+            <span className="format-tag" style={{ fontSize: '9.5px' }}>
+              {sVal.unit === '%' ? 'PCT' : 'FLAT'}
             </span>
           )}
         </div>
-
         <div
+          className="mono tabular-nums"
           style={{
-            fontSize: '1.05rem',
-            fontWeight: 700,
-            fontFamily: 'var(--font-mono)',
-            color: isPercent ? '#fbbf24' : '#34d399',
-            lineHeight: 1.35,
-            wordBreak: 'normal',
+            fontSize: '13px',
+            fontWeight: 600,
+            color: 'var(--text-primary)',
             overflowWrap: 'break-word',
-            marginBottom: '6px'
           }}
         >
           {displayVal}
         </div>
-
-        <div style={{ fontSize: '0.74rem', color: '#94a3b8', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          {sVal.basis && !basisAlreadyInRate && (
-            <span>Basis: <strong style={{ color: '#cbd5e1', fontWeight: 500 }}>{sVal.basis}</strong></span>
-          )}
-          {sVal.minimum && (
-            <span>Min: <strong style={{ color: '#cbd5e1', fontWeight: 500 }}>{currSym}{sVal.minimum}</strong></span>
-          )}
-        </div>
-
-        {sVal.remarks && sVal.remarks !== displayVal && (
-          <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '6px', overflowWrap: 'break-word' }} title={sVal.remarks}>
-            {sVal.remarks}
+        {(sVal.basis || sVal.minimum) && (
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {sVal.basis && <span>Basis: {sVal.basis}</span>}
+            {sVal.minimum && (
+              <span className="mono tabular-nums">Min: {currSym}{sVal.minimum}</span>
+            )}
           </div>
         )}
       </div>
@@ -472,52 +488,51 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
 
   return (
     <div className="page-content">
-      {/* Navigation & Header Actions Bar */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => setActiveTab('upload')}
-              title="Return to Upload & Extract"
-            >
-              <ArrowLeft size={14} />
-              <span>Upload & Extract</span>
-            </button>
+      {/* Audit Workbench Header */}
+      <div className="page-header" style={{ marginBottom: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => setActiveTab('history')}
+            title="Return to Carrier Schedules"
+          >
+            <ArrowLeft size={13} />
+            <span>Schedules</span>
+          </button>
 
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => setActiveTab('history')}
-              title="Return to Rate Card Archive"
-            >
-              <Archive size={14} />
-              <span>Rate Card Archive</span>
-            </button>
-          </div>
-
-          <div style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.1)', paddingLeft: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#38bdf8', background: 'rgba(56, 189, 248, 0.1)', padding: '2px 8px', borderRadius: '4px' }}>
-                Rate Agreement Details
-              </span>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h1 className="page-title">{doc.carrier_name || 'Unidentified Carrier'}</h1>
               <span className={`status-badge status-${documentStatus.toLowerCase().replace(/\s+/g, '-')}`}>
                 {documentStatus}
               </span>
+              <span className="format-tag">{(doc.file_type || 'FILE').toUpperCase()}</span>
             </div>
-            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#f8fafc', margin: '4px 0 0' }}>
-              {doc.carrier_name || 'Carrier Agreement'}
-            </h2>
-            <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Clock size={12} color="#38bdf8" />
-              <span>Extracted At:</span>
-              <span style={{ color: '#cbd5e1', fontWeight: 600 }}>{formatExtractedAt(doc.updated_at || doc.created_at)}</span>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap',
+                marginTop: '4px',
+                fontSize: '12px',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <span className="mono tabular-nums">ID: {String(doc.id).slice(0, 8)}</span>
+              <span>·</span>
+              <span>{doc.original_filename}</span>
+              <span>·</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <Clock size={11} />
+                <span className="mono tabular-nums">{formatExtractedAt(doc.updated_at || doc.created_at)}</span>
+              </span>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-outline btn-sm"
@@ -528,414 +543,413 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
             <span>Re-extract</span>
           </button>
 
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={openEditModal}
+          >
+            <Edit3 size={13} />
+            <span>Edit Metadata</span>
+          </button>
+
           {doc.status !== 'verified' && (
             <button
               type="button"
               className="btn btn-success btn-sm"
               onClick={handleVerify}
             >
-              <CheckCircle size={14} />
-              <span>Mark as Verified</span>
+              <CheckCircle2 size={13} />
+              <span>Verify Schedule</span>
             </button>
           )}
 
-          <a
-            href={api.getExportExcelUrl(docId)}
-            className="btn btn-primary btn-sm"
-            download
-            title="Download formatted Excel workbook"
-          >
-            <FileSpreadsheet size={14} />
-            <span>Export Excel</span>
-          </a>
-
-          <a
-            href={api.getExportCsvUrl(docId)}
-            className="btn btn-outline btn-sm"
-            download
-            title="Download CSV rate matrix"
-          >
-            <FileDown size={14} color="#fbbf24" />
-            <span>Export CSV</span>
-          </a>
-
-          <a
-            href={api.getExportJsonUrl(docId)}
-            className="btn btn-outline btn-sm"
-            download
-            title="Download structured JSON"
-          >
-            <FileDown size={14} color="#38bdf8" />
-            <span>Export JSON</span>
-          </a>
+          <div style={{ display: 'inline-flex', gap: '4px', paddingLeft: '6px', borderLeft: '1px solid var(--border-color)' }}>
+            <a
+              href={api.getExportExcelUrl(docId)}
+              className="btn btn-primary btn-sm"
+              download
+              title="Export formatted Excel workbook"
+            >
+              <FileSpreadsheet size={13} />
+              <span>Export XLSX</span>
+            </a>
+            <a
+              href={api.getExportCsvUrl(docId)}
+              className="btn btn-outline btn-sm"
+              download
+              title="Export CSV"
+            >
+              <FileDown size={13} />
+              <span>CSV</span>
+            </a>
+            <a
+              href={api.getExportJsonUrl(docId)}
+              className="btn btn-outline btn-sm"
+              download
+              title="Export JSON"
+            >
+              <FileDown size={13} />
+              <span>JSON</span>
+            </a>
+          </div>
         </div>
       </div>
 
-      {/* Extraction Quality & Provenance Summary Strip (Top) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginBottom: '20px' }}>
-        {/* Metric 1: Extraction Confidence */}
-        <div style={{ background: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '10px', padding: '14px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-            Extraction Confidence
+      {/* Audit Metrics Strip */}
+      <div className="kpi-strip">
+        <div className="kpi-cell">
+          <div className="kpi-label">Extraction Confidence</div>
+          <div
+            className="kpi-value"
+            style={{
+              color: (doc.overall_confidence || 0) >= 85 ? 'var(--success-text)' : 'var(--warning-text)',
+            }}
+          >
+            {doc.overall_confidence ? `${Math.round(doc.overall_confidence)}%` : '0%'}
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: (doc.overall_confidence || 0) >= 90 ? '#34d399' : '#fbbf24', marginTop: '6px', fontFamily: 'var(--font-mono)' }}>
-            {doc.overall_confidence ? `${Math.round(doc.overall_confidence)}%` : '0%'}{' '}
-            <span style={{ fontSize: '1.05rem', fontWeight: 700, fontFamily: 'var(--font-sans)', color: '#f8fafc' }}>
-              Confidence
-            </span>
+          <div className="kpi-meta">{extractorInfo.label}</div>
+        </div>
+
+        <div className="kpi-cell">
+          <div className="kpi-label">Parsed Schema</div>
+          <div className="kpi-value" style={{ fontSize: '20px' }}>
+            {totalTiers} <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>tiers</span> ·{' '}
+            {categorizedCharges.totalCount}{' '}
+            <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>rules</span>
           </div>
-          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px' }}>
-            Weighted tabular and field recognition score
+          <div className="kpi-meta">
+            {categorizedCharges.carrierSurcharges.length} surcharges · {categorizedCharges.taxes.length} taxes
           </div>
         </div>
 
-        {/* Metric 2: Extraction Summary */}
-        <div style={{ background: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '10px', padding: '14px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-            Extraction Summary
+        <div className="kpi-cell">
+          <div className="kpi-label">Validation Status</div>
+          <div
+            className="kpi-value"
+            style={{
+              fontSize: '20px',
+              color: validatedTiers === totalTiers && totalTiers > 0 ? 'var(--success-text)' : 'var(--warning-text)',
+            }}
+          >
+            {validatedTiers}/{totalTiers}
           </div>
-          <div style={{ fontSize: '1.18rem', fontWeight: 700, color: '#38bdf8', marginTop: '6px', whiteSpace: 'nowrap' }}>
-            <span style={{ color: '#f8fafc', fontFamily: 'var(--font-mono)', fontWeight: 800 }}>{totalTiers}</span> tiers{' '}
-            <span style={{ color: '#64748b' }}>·</span>{' '}
-            <span style={{ color: '#f8fafc', fontFamily: 'var(--font-mono)', fontWeight: 800 }}>{categorizedCharges.totalCount}</span> charges{' '}
-            <span style={{ color: '#64748b' }}>·</span>{' '}
-            <span style={{ color: extractionErrors > 0 ? '#f87171' : '#34d399', fontFamily: 'var(--font-mono)', fontWeight: 800 }}>{extractionErrors}</span> errors
-          </div>
-          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px' }}>
-            {categorizedCharges.carrierSurcharges.length} surcharges · {categorizedCharges.taxes.length} taxes · {categorizedCharges.otherCharges.length} accessorials
-          </div>
-        </div>
-
-        {/* Metric 3: Validation Status */}
-        <div style={{ background: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '10px', padding: '14px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-            Validation Status
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-            {validatedTiers === totalTiers && totalTiers > 0 ? (
-              <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#34d399', display: 'flex', alignItems: 'center', gap: '7px', fontFamily: 'var(--font-mono)' }}>
-                <CheckCircle size={18} color="#34d399" />
-                <span>{validatedTiers}/{totalTiers} <span style={{ fontFamily: 'var(--font-sans)', fontSize: '1.05rem', fontWeight: 700 }}>Tiers Validated</span></span>
-              </span>
-            ) : (
-              <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '7px', fontFamily: 'var(--font-mono)' }}>
-                <AlertTriangle size={18} color="#fbbf24" />
-                <span>{validatedTiers}/{totalTiers} <span style={{ fontFamily: 'var(--font-sans)', fontSize: '1.05rem', fontWeight: 700 }}>Tiers Validated</span></span>
-              </span>
-            )}
-          </div>
-          <div style={{ fontSize: '0.72rem', color: validatedTiers === totalTiers && totalTiers > 0 ? '#34d399' : '#fbbf24', marginTop: '4px' }}>
-            {validatedTiers === totalTiers && totalTiers > 0
-              ? 'All rate slabs pass quality criteria'
-              : `${totalTiers - validatedTiers} tier(s) flagged for manual verification`}
+          <div className="kpi-meta">
+            {extractionErrors > 0
+              ? `${extractionErrors} structural error(s)`
+              : totalTiers - validatedTiers > 0
+              ? `${totalTiers - validatedTiers} tier(s) need review`
+              : 'All rate tiers validated'}
           </div>
         </div>
 
-        {/* Metric 4: Source Information */}
-        <div style={{ background: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '10px', padding: '14px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600 }}>
-              Source Information
-            </div>
+        <div className="kpi-cell">
+          <div className="kpi-label">
+            <span>Source File</span>
             <button
               type="button"
               onClick={() => setIsExtractionDetailsOpen(true)}
-              style={{ background: 'transparent', border: 'none', color: '#38bdf8', fontSize: '0.72rem', cursor: 'pointer', padding: 0, fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
-              title="Inspect extraction methodology and pipeline metadata"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent)',
+                fontSize: '11.5px',
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+              }}
             >
-              <Info size={12} /> Details
+              <Info size={11} />
+              <span>Audit Log</span>
             </button>
           </div>
-          <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '4px' }} title={doc.original_filename}>
+          <div
+            style={{
+              fontSize: '13.5px',
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={doc.original_filename}
+          >
             {doc.original_filename}
           </div>
-          <div style={{ fontSize: '0.72rem', color: '#64748b', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-            <span style={{ background: 'rgba(255,255,255,0.06)', padding: '1px 5px', borderRadius: '3px', color: '#cbd5e1', fontWeight: 600 }}>
-              {(doc.file_type || 'XLSX').toUpperCase()}
-            </span>
-            <span>·</span>
-            <span>{(doc.file_size_bytes / 1024).toFixed(1)} KB</span>
-            <span>·</span>
-            <span style={{ color: '#38bdf8' }}>{extractorInfo.label.replace('AI Extracted ', '').replace('Automated ', '')}</span>
-            <span>·</span>
-            <span style={{ color: (doc.overall_confidence || 0) >= 90 ? '#34d399' : '#fbbf24', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-              {Math.round(doc.overall_confidence || 0)}% Conf.
-            </span>
-          </div>
-          <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '5px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <Clock size={11} color="#38bdf8" />
-            <span>Extracted:</span>
-            <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{formatExtractedAt(doc.updated_at || doc.created_at)}</span>
+          <div className="kpi-meta mono tabular-nums">
+            {(doc.file_size_bytes / 1024).toFixed(1)} KB · {doc.currency || 'USD'}
           </div>
         </div>
       </div>
 
-      {/* Rate Card Metadata Main Card */}
-      <div className="card" style={{ marginBottom: '24px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '18px', paddingBottom: '14px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-          <div>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#f8fafc' }}>
-              Agreement Parameters & Rules
-            </h3>
-            <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-              Base freight rating configuration extracted from tariff schedule
-            </span>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={openEditModal}
-          >
-            <Edit3 size={13} />
-            <span>Edit Metadata</span>
-          </button>
-        </div>
-
-        {/* Metadata Tiles Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
-          {/* Tile 1: Service Level */}
-          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px 14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>Service Level</span>
-            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#f8fafc', marginTop: '4px' }}>
-              {doc.service_type || <span style={{ color: '#64748b', fontStyle: 'italic', fontWeight: 400 }}>Not specified</span>}
-            </div>
-          </div>
-
-          {/* Tile 2: Currency */}
-          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px 14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>Currency</span>
-            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#38bdf8', marginTop: '4px' }}>
-              {doc.currency} ({currSym})
-            </div>
-          </div>
-
-          {/* Tile 3: Validity Period */}
-          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px 14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>Validity Period</span>
-            <div style={{ fontWeight: 600, fontSize: '0.86rem', color: '#f8fafc', marginTop: '4px' }}>
-              {formattedValidity || <span style={{ color: '#64748b', fontStyle: 'italic', fontWeight: 400 }}>Not specified</span>}
-            </div>
-          </div>
-
-          {/* Tile 4: Fuel Surcharge (Summary) */}
-          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px 14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>Fuel Surcharge</span>
-            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#f8fafc', marginTop: '4px' }}>
-              {doc.fuel_surcharge_percent !== null && doc.fuel_surcharge_percent !== undefined ? (
-                <span>{doc.fuel_surcharge_percent}% <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>(Base freight)</span></span>
-              ) : (
-                <span style={{ color: '#64748b', fontStyle: 'italic', fontWeight: 400 }}>Not specified</span>
-              )}
-            </div>
-          </div>
-
-          {/* Tile 5: Minimum Charge */}
-          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px 14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>Minimum Charge</span>
-            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#f8fafc', marginTop: '4px' }}>
-              {doc.minimum_charge !== null && doc.minimum_charge !== undefined ? (
-                `${currSym}${doc.minimum_charge.toFixed(2)}`
-              ) : (
-                <span style={{ color: '#64748b', fontStyle: 'italic', fontWeight: 400 }}>Not applicable</span>
-              )}
-            </div>
-          </div>
-
-          {/* Tile 6: Handling Fee */}
-          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px 14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>Handling Fee</span>
-            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#f8fafc', marginTop: '4px' }}>
-              {doc.handling_fee !== null && doc.handling_fee !== undefined ? (
-                `${currSym}${doc.handling_fee.toFixed(2)}`
-              ) : (
-                <span style={{ color: '#64748b', fontStyle: 'italic', fontWeight: 400 }}>Not applicable</span>
-              )}
-            </div>
-          </div>
-
-          {/* Tile 7: Dimensional Factor */}
-          <div style={{ background: 'rgba(255,255,255,0.02)', padding: '12px 14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>Volumetric Divisor</span>
-            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#f8fafc', marginTop: '4px' }}>
-              {doc.dimensional_factor || <span style={{ color: '#64748b', fontStyle: 'italic', fontWeight: 400 }}>Not specified</span>}
-            </div>
-          </div>
-        </div>
-
-        {/* Separated Sections: A. Carrier Surcharges, B. Taxes, C. Other Charges */}
-        {categorizedCharges.totalCount > 0 && (
-          <div style={{ marginTop: '24px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '20px' }}>
-            {/* Section A: Carrier Surcharges */}
-            {categorizedCharges.carrierSurcharges.length > 0 && (
-              <div style={{ marginBottom: '22px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Fuel size={15} color="#38bdf8" />
-                    <h4 style={{ fontSize: '0.92rem', color: '#f8fafc', fontWeight: 700, margin: 0 }}>
-                      Carrier Operational Surcharges
-                    </h4>
-                    <span style={{ fontSize: '0.72rem', color: '#38bdf8', background: 'rgba(56, 189, 248, 0.1)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
-                      {categorizedCharges.carrierSurcharges.length} Defined
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                    Applied dynamically to base freight rate
-                  </span>
-                </div>
-
-                <div className="charges-grid">
-                  {categorizedCharges.carrierSurcharges.map(renderChargeCard)}
-                </div>
-              </div>
-            )}
-
-            {/* Section B: Government Taxes & Statutory Levies */}
-            {categorizedCharges.taxes.length > 0 && (
-              <div style={{ marginBottom: '22px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Receipt size={15} color="#a78bfa" />
-                    <h4 style={{ fontSize: '0.92rem', color: '#f8fafc', fontWeight: 700, margin: 0 }}>
-                      Government Taxes & Statutory Levies
-                    </h4>
-                    <span style={{ fontSize: '0.72rem', color: '#a78bfa', background: 'rgba(167, 139, 250, 0.12)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
-                      {categorizedCharges.taxes.length} Defined
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                    Applicable statutory tax on net freight & accessorials
-                  </span>
-                </div>
-
-                <div className="charges-grid">
-                  {categorizedCharges.taxes.map(renderChargeCard)}
-                </div>
-              </div>
-            )}
-
-            {/* Section C: Value-Added & Accessorial Services */}
-            {categorizedCharges.otherCharges.length > 0 && (
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <PackageCheck size={15} color="#34d399" />
-                    <h4 style={{ fontSize: '0.92rem', color: '#f8fafc', fontWeight: 700, margin: 0 }}>
-                      Value-Added & Accessorial Services
-                    </h4>
-                    <span style={{ fontSize: '0.72rem', color: '#34d399', background: 'rgba(16, 185, 129, 0.12)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
-                      {categorizedCharges.otherCharges.length} Defined
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                    Special handling, cash-on-delivery, and cargo protection fees
-                  </span>
-                </div>
-
-                <div className="charges-grid">
-                  {categorizedCharges.otherCharges.map(renderChargeCard)}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* View Switcher: Table vs Raw Text Inspector */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '20px', marginBottom: '16px' }}>
-        <button
-          type="button"
-          className={`btn btn-sm ${activeView === 'table' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveView('table')}
-        >
-          <FileSpreadsheet size={14} />
-          <span>Extracted Rate Matrix ({doc.items?.length || 0})</span>
-        </button>
-
-        <button
-          type="button"
-          className={`btn btn-sm ${activeView === 'raw_text' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveView('raw_text')}
-        >
-          <FileText size={14} />
-          <span>Raw Document Inspector</span>
-        </button>
-      </div>
-
-      {/* Main Content Area */}
-      {activeView === 'table' ? (
-        <EditableTable
-          items={doc.items}
-          currency={doc.currency}
-          isDocumentVerified={doc.status === 'verified'}
-          onUpdateItem={handleUpdateItem}
-          onAddItem={handleAddItem}
-          onDeleteItem={handleDeleteItem}
-        />
-      ) : (
-        <div className="card" style={{ position: 'relative' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <h4 style={{ margin: 0, fontSize: '0.95rem' }}>Raw OCR / Ingested Document Text</h4>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={copyRawText}
+      {/* Split-Screen Audit Workbench */}
+      <div className="audit-workbench-grid">
+        {/* LEFT PANE: Source Document Preview & Agreement Rules */}
+        <div className="audit-left-pane">
+          <div className="card" style={{ padding: '16px' }}>
+            {/* Pane Switcher */}
+            <div
+              style={{
+                display: 'flex',
+                gap: '4px',
+                padding: '3px',
+                backgroundColor: 'var(--bg-subtle)',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '14px',
+              }}
             >
-              {copiedRaw ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
-              <span>{copiedRaw ? 'Copied!' : 'Copy Text'}</span>
-            </button>
-          </div>
-          <pre
-            style={{
-              background: '#090d16',
-              padding: '16px',
-              borderRadius: '8px',
-              overflowX: 'auto',
-              maxHeight: '500px',
-              fontSize: '0.8rem',
-              color: '#94a3b8',
-              lineHeight: '1.6',
-              fontFamily: 'var(--font-mono)',
-              border: '1px solid rgba(255,255,255,0.05)',
-            }}
-          >
-            {doc.raw_text || 'No raw text available for this document format.'}
-          </pre>
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={() => setLeftPaneTab('metadata')}
+                style={{
+                  flex: 1,
+                  padding: '6px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 500,
+                  backgroundColor: leftPaneTab === 'metadata' ? 'var(--bg-surface)' : 'transparent',
+                  color: leftPaneTab === 'metadata' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                }}
+              >
+                Agreement Rules
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeftPaneTab('raw_text')}
+                style={{
+                  flex: 1,
+                  padding: '6px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 500,
+                  backgroundColor: leftPaneTab === 'raw_text' ? 'var(--bg-surface)' : 'transparent',
+                  color: leftPaneTab === 'raw_text' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                }}
+              >
+                Source Text / OCR
+              </button>
+            </div>
 
-      {/* Edit Metadata Modal Dialog */}
+            {leftPaneTab === 'metadata' ? (
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '10px',
+                  }}
+                >
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Tariff Specifications
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={openEditModal}
+                  >
+                    <Edit3 size={11} />
+                    <span>Edit</span>
+                  </button>
+                </div>
+
+                {/* Key-Value Specification Rows */}
+                <div
+                  style={{
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {[
+                    { label: 'Service Level', value: doc.service_type || 'Not specified', muted: !doc.service_type },
+                    { label: 'Currency', value: `${doc.currency} (${currSym})`, mono: true },
+                    { label: 'Validity Period', value: formattedValidity || 'Not specified', muted: !formattedValidity, mono: Boolean(formattedValidity) },
+                    {
+                      label: 'Fuel Surcharge',
+                      value:
+                        doc.fuel_surcharge_percent !== null && doc.fuel_surcharge_percent !== undefined
+                          ? `${doc.fuel_surcharge_percent}%`
+                          : 'Not specified',
+                      muted: doc.fuel_surcharge_percent === null || doc.fuel_surcharge_percent === undefined,
+                      mono: doc.fuel_surcharge_percent !== null && doc.fuel_surcharge_percent !== undefined,
+                    },
+                    {
+                      label: 'Minimum Charge',
+                      value:
+                        doc.minimum_charge !== null && doc.minimum_charge !== undefined
+                          ? `${currSym}${doc.minimum_charge.toFixed(2)}`
+                          : 'Not applicable',
+                      muted: doc.minimum_charge === null || doc.minimum_charge === undefined,
+                      mono: doc.minimum_charge !== null && doc.minimum_charge !== undefined,
+                    },
+                    {
+                      label: 'Handling Fee',
+                      value:
+                        doc.handling_fee !== null && doc.handling_fee !== undefined
+                          ? `${currSym}${doc.handling_fee.toFixed(2)}`
+                          : 'Not applicable',
+                      muted: doc.handling_fee === null || doc.handling_fee === undefined,
+                      mono: doc.handling_fee !== null && doc.handling_fee !== undefined,
+                    },
+                    {
+                      label: 'Volumetric Divisor',
+                      value: doc.dimensional_factor || 'Not specified',
+                      muted: !doc.dimensional_factor,
+                      mono: Boolean(doc.dimensional_factor),
+                    },
+                  ].map((row, idx, arr) => (
+                    <div
+                      key={row.label}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '12px',
+                        padding: '8px 11px',
+                        borderBottom: idx < arr.length - 1 ? '1px solid var(--border-color)' : 'none',
+                        fontSize: '12px',
+                      }}
+                    >
+                      <span style={{ color: 'var(--text-secondary)' }}>{row.label}</span>
+                      <span
+                        className={row.mono ? 'mono tabular-nums' : ''}
+                        style={{
+                          fontWeight: row.muted ? 400 : 500,
+                          color: row.muted ? 'var(--text-placeholder)' : 'var(--text-primary)',
+                          textAlign: 'right',
+                        }}
+                      >
+                        {row.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Categorized Surcharges & Taxes */}
+                {categorizedCharges.totalCount > 0 && (
+                  <div style={{ marginTop: '16px' }}>
+                    {categorizedCharges.carrierSurcharges.length > 0 && (
+                      <div style={{ marginBottom: '12px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: '6px' }}>
+                          Carrier Surcharges ({categorizedCharges.carrierSurcharges.length})
+                        </div>
+                        <div className="charges-grid">
+                          {categorizedCharges.carrierSurcharges.map(renderChargeCard)}
+                        </div>
+                      </div>
+                    )}
+
+                    {categorizedCharges.taxes.length > 0 && (
+                      <div style={{ marginBottom: '12px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: '6px' }}>
+                          Statutory Taxes ({categorizedCharges.taxes.length})
+                        </div>
+                        <div className="charges-grid">
+                          {categorizedCharges.taxes.map(renderChargeCard)}
+                        </div>
+                      </div>
+                    )}
+
+                    {categorizedCharges.otherCharges.length > 0 && (
+                      <div>
+                        <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)', marginBottom: '6px' }}>
+                          Accessorial Fees ({categorizedCharges.otherCharges.length})
+                        </div>
+                        <div className="charges-grid">
+                          {categorizedCharges.otherCharges.map(renderChargeCard)}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '10px',
+                  }}
+                >
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Ingested Source Stream
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-xs"
+                    onClick={copyRawText}
+                  >
+                    {copiedRaw ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
+                    <span>{copiedRaw ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                <pre
+                  className="mono"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    padding: '12px',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border-color)',
+                    overflow: 'auto',
+                    maxHeight: '520px',
+                    fontSize: '11.5px',
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.55,
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {doc.raw_text || 'No raw text stream extracted for this file format.'}
+                </pre>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT PANE: Dense Inline-Editable Rate Matrix */}
+        <div className="audit-right-pane">
+          <EditableTable
+            items={doc.items}
+            currency={doc.currency}
+            isDocumentVerified={doc.status === 'verified'}
+            onUpdateItem={handleUpdateItem}
+            onAddItem={handleAddItem}
+            onDeleteItem={handleDeleteItem}
+          />
+        </div>
+      </div>
+
+      {/* Edit Metadata Modal */}
       {isEditModalOpen && (
         <div className="modal-backdrop" onClick={() => !isSavingMeta && setIsEditModalOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '640px' }}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '600px' }}>
             <div className="modal-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(56, 189, 248, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
-                  <Edit3 size={18} />
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: '#f8fafc' }}>
-                    Edit Rate Card Metadata
-                  </h3>
-                  <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-                    Update carrier, service mode, validity, and tariff rules
-                  </span>
-                </div>
+              <div>
+                <h3 style={{ fontSize: '14px', fontWeight: 600, margin: 0 }}>Edit Schedule Metadata</h3>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  Update carrier identity, validity window, and default tariff rules
+                </p>
               </div>
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
-                style={{ border: 'none', padding: '4px' }}
+                className="btn btn-ghost btn-xs"
                 onClick={() => !isSavingMeta && setIsEditModalOpen(false)}
               >
-                <X size={16} />
+                <X size={15} />
               </button>
             </div>
 
             <form onSubmit={handleSaveMetadata}>
-              <div className="modal-body" style={{ padding: '20px 24px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
-                  {/* Carrier Name */}
+              <div className="modal-body">
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
                   <div>
                     <label className="form-label">Carrier Name *</label>
                     <input
@@ -943,28 +957,22 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
                       className="form-control"
                       value={metaForm.carrier_name}
                       onChange={(e) => setMetaForm({ ...metaForm, carrier_name: e.target.value })}
-                      placeholder="e.g. ExpressGo Logistics"
                     />
                     {metaErrors.carrier_name && (
-                      <span style={{ fontSize: '0.72rem', color: '#f87171', marginTop: '2px', display: 'block' }}>
-                        {metaErrors.carrier_name}
-                      </span>
+                      <span className="field-error-text">{metaErrors.carrier_name}</span>
                     )}
                   </div>
 
-                  {/* Service Mode */}
                   <div>
-                    <label className="form-label">Service Level / Mode</label>
+                    <label className="form-label">Service Level</label>
                     <input
                       type="text"
                       className="form-control"
                       value={metaForm.service_type}
                       onChange={(e) => setMetaForm({ ...metaForm, service_type: e.target.value })}
-                      placeholder="e.g. Air Express, Ground Cargo"
                     />
                   </div>
 
-                  {/* Currency */}
                   <div>
                     <label className="form-label">Currency</label>
                     <select
@@ -976,104 +984,89 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
                       <option value="USD">USD ($)</option>
                       <option value="EUR">EUR (€)</option>
                       <option value="GBP">GBP (£)</option>
-                      <option value="AED">AED (AED)</option>
+                      <option value="AED">AED</option>
                       <option value="SGD">SGD (S$)</option>
                     </select>
                   </div>
 
-                  {/* Dimensional Factor */}
                   <div>
-                    <label className="form-label">Dimensional Divisor</label>
+                    <label className="form-label">Volumetric Divisor</label>
                     <input
                       type="text"
-                      className="form-control"
+                      className="form-control mono"
                       value={metaForm.dimensional_factor}
                       onChange={(e) => setMetaForm({ ...metaForm, dimensional_factor: e.target.value })}
-                      placeholder="e.g. 5000 cc/kg"
+                      placeholder="5000 cc/kg"
                     />
                   </div>
 
-                  {/* Validity Start */}
                   <div>
-                    <label className="form-label">Validity Start Date</label>
+                    <label className="form-label">Effective Date</label>
                     <input
                       type="text"
-                      className="form-control"
+                      className="form-control mono"
                       value={metaForm.effective_date}
                       onChange={(e) => setMetaForm({ ...metaForm, effective_date: e.target.value })}
-                      placeholder="YYYY-MM-DD or 01 Apr 2026"
+                      placeholder="YYYY-MM-DD"
                     />
                   </div>
 
-                  {/* Validity End */}
                   <div>
-                    <label className="form-label">Validity Expiry Date</label>
+                    <label className="form-label">Expiry Date</label>
                     <input
                       type="text"
-                      className="form-control"
+                      className="form-control mono"
                       value={metaForm.expiry_date}
                       onChange={(e) => setMetaForm({ ...metaForm, expiry_date: e.target.value })}
-                      placeholder="YYYY-MM-DD or 31 Mar 2027"
+                      placeholder="YYYY-MM-DD"
                     />
                   </div>
 
-                  {/* Fuel Surcharge % */}
                   <div>
                     <label className="form-label">Fuel Surcharge (%)</label>
                     <input
                       type="number"
                       step="any"
-                      className="form-control"
+                      className="form-control mono tabular-nums"
                       value={metaForm.fuel_surcharge_percent}
                       onChange={(e) => setMetaForm({ ...metaForm, fuel_surcharge_percent: e.target.value })}
-                      placeholder="e.g. 18.0"
                     />
                     {metaErrors.fuel_surcharge_percent && (
-                      <span style={{ fontSize: '0.72rem', color: '#f87171', marginTop: '2px', display: 'block' }}>
-                        {metaErrors.fuel_surcharge_percent}
-                      </span>
+                      <span className="field-error-text">{metaErrors.fuel_surcharge_percent}</span>
                     )}
                   </div>
 
-                  {/* Minimum Charge */}
                   <div>
                     <label className="form-label">Minimum Charge ({currSym})</label>
                     <input
                       type="number"
                       step="any"
-                      className="form-control"
+                      className="form-control mono tabular-nums"
                       value={metaForm.minimum_charge}
                       onChange={(e) => setMetaForm({ ...metaForm, minimum_charge: e.target.value })}
-                      placeholder="e.g. 250.00"
                     />
                     {metaErrors.minimum_charge && (
-                      <span style={{ fontSize: '0.72rem', color: '#f87171', marginTop: '2px', display: 'block' }}>
-                        {metaErrors.minimum_charge}
-                      </span>
+                      <span className="field-error-text">{metaErrors.minimum_charge}</span>
                     )}
                   </div>
 
-                  {/* Handling Fee */}
                   <div>
                     <label className="form-label">Handling Fee ({currSym})</label>
                     <input
                       type="number"
                       step="any"
-                      className="form-control"
+                      className="form-control mono tabular-nums"
                       value={metaForm.handling_fee}
                       onChange={(e) => setMetaForm({ ...metaForm, handling_fee: e.target.value })}
-                      placeholder="e.g. 50.00"
                     />
                     {metaErrors.handling_fee && (
-                      <span style={{ fontSize: '0.72rem', color: '#f87171', marginTop: '2px', display: 'block' }}>
-                        {metaErrors.handling_fee}
-                      </span>
+                      <span className="field-error-text">{metaErrors.handling_fee}</span>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="modal-footer" style={{ background: '#0b1120', borderTop: '1px solid rgba(255, 255, 255, 0.08)', padding: '16px 24px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <div className="modal-footer">
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
@@ -1082,14 +1075,9 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={isSavingMeta}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
+                <button type="submit" className="btn btn-primary btn-sm" disabled={isSavingMeta}>
                   <Save size={13} />
-                  <span>{isSavingMeta ? 'Saving Changes...' : 'Save Metadata'}</span>
+                  <span>{isSavingMeta ? 'Saving...' : 'Save Changes'}</span>
                 </button>
               </div>
             </form>
@@ -1097,92 +1085,76 @@ export default function DocumentDetails({ docId, setActiveTab, onNotify }) {
         </div>
       )}
 
-      {/* Extraction Details Interactive Modal */}
+      {/* Extraction Audit Provenance Modal */}
       {isExtractionDetailsOpen && (
         <div className="modal-backdrop" onClick={() => setIsExtractionDetailsOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '580px' }}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px' }}>
             <div className="modal-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(56, 189, 248, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
-                  <ShieldCheck size={20} />
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: '#f8fafc' }}>
-                    Extraction Provenance & Metadata
-                  </h3>
-                  <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-                    Automated parsing audit trail and pipeline diagnostics
-                  </span>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <ShieldCheck size={16} color="var(--text-primary)" />
+                <h3 style={{ fontSize: '14px', fontWeight: 600, margin: 0 }}>
+                  Extraction Provenance & Audit Trail
+                </h3>
               </div>
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
-                style={{ border: 'none', padding: '4px' }}
+                className="btn btn-ghost btn-xs"
                 onClick={() => setIsExtractionDetailsOpen(false)}
               >
-                <X size={16} />
+                <X size={15} />
               </button>
             </div>
 
-            <div className="modal-body" style={{ padding: '20px 24px' }}>
-              <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Extraction Engine</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#38bdf8' }}>
-                    {extractorInfo.label}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Engine Methodology</span>
-                  <span style={{ fontSize: '0.82rem', color: '#f8fafc', fontWeight: 500 }}>
-                    {extractorInfo.type}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Overall Confidence Score</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: doc.overall_confidence >= 90 ? '#34d399' : '#fbbf24', fontFamily: 'var(--font-mono)' }}>
-                    {doc.overall_confidence ? `${doc.overall_confidence}%` : '0%'}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Rate Tiers Parsed</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f8fafc', fontFamily: 'var(--font-mono)' }}>
-                    {doc.items?.length || 0} rows
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Surcharges & Taxes</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f8fafc', fontFamily: 'var(--font-mono)' }}>
-                    {categorizedCharges.totalCount} accessorial rules
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Tiers Requiring Review</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: lowConfidenceCount > 0 ? '#fbbf24' : '#34d399', fontFamily: 'var(--font-mono)' }}>
-                    {lowConfidenceCount} flagged
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Extracted At</span>
-                  <span style={{ fontSize: '0.82rem', color: '#f8fafc', fontWeight: 600 }}>
-                    {formatExtractedAt(doc.updated_at || doc.created_at)}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Source Ingested File</span>
-                  <span style={{ fontSize: '0.82rem', color: '#cbd5e1', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={doc.original_filename}>
-                    {doc.original_filename}
-                  </span>
-                </div>
+            <div className="modal-body">
+              <div
+                style={{
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 'var(--radius-md)',
+                  overflow: 'hidden',
+                }}
+              >
+                {[
+                  { label: 'Document ID', value: doc.id, mono: true },
+                  { label: 'Parser Engine', value: `${extractorInfo.label} (${extractorInfo.type})` },
+                  { label: 'Overall Confidence', value: `${doc.overall_confidence || 0}%`, mono: true },
+                  { label: 'Parsed Rate Tiers', value: `${doc.items?.length || 0}`, mono: true },
+                  { label: 'Accessorial Rules', value: `${categorizedCharges.totalCount}`, mono: true },
+                  { label: 'Flagged Tiers', value: `${lowConfidenceCount}`, mono: true },
+                  { label: 'Extracted At', value: formatExtractedAt(doc.updated_at || doc.created_at), mono: true },
+                  { label: 'Source Filename', value: doc.original_filename },
+                ].map((row, idx, arr) => (
+                  <div
+                    key={row.label}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      padding: '8px 12px',
+                      borderBottom: idx < arr.length - 1 ? '1px solid var(--border-color)' : 'none',
+                      fontSize: '12.5px',
+                    }}
+                  >
+                    <span style={{ color: 'var(--text-secondary)' }}>{row.label}</span>
+                    <span
+                      className={row.mono ? 'mono tabular-nums' : ''}
+                      style={{
+                        fontWeight: 500,
+                        color: 'var(--text-primary)',
+                        maxWidth: '260px',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                      title={String(row.value)}
+                    >
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
               </div>
-
-              <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
-                ℹ️ Extraction scores represent weighted field verification across rate slabs, zone mappings, currency preservation, and accessorial rule matching.
-              </p>
             </div>
 
-            <div className="modal-footer" style={{ background: '#0b1120', borderTop: '1px solid rgba(255, 255, 255, 0.08)', padding: '16px 24px', display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="modal-footer">
               <button
                 type="button"
                 className="btn btn-primary btn-sm"

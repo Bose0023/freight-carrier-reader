@@ -1,112 +1,149 @@
 import React from 'react';
-import { 
-  LayoutDashboard, 
+import {
+  LayoutGrid,
+  BarChart3,
   Calculator,
-  UploadCloud, 
-  FileSpreadsheet, 
-  History, 
-  Settings, 
-  UserCheck,
-  Ship,
-  Sparkles,
-  Clock
+  Receipt,
+  Upload,
+  FileSpreadsheet,
+  SlidersHorizontal,
+  Building2,
+  Layers,
+  X,
 } from 'lucide-react';
 
-export default function Sidebar({ activeTab, setActiveTab, pendingReviews = 0 }) {
-  const navItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'calculator', label: 'Rate Calculator', icon: Calculator },
-    { id: 'calc-history', label: 'Calculation History', icon: Clock },
-    { id: 'upload', label: 'Upload & Extract', icon: UploadCloud, badge: 'AI' },
-    { id: 'history', label: 'Rate Card Archive', icon: History, count: pendingReviews },
-    { id: 'settings', label: 'AI Settings', icon: Settings },
-    { id: 'profile', label: 'Logistics Org', icon: UserCheck },
+export default function Sidebar({
+  activeTab,
+  setActiveTab,
+  pendingReviews = 0,
+  mobileOpen = false,
+  onCloseMobile,
+}) {
+  const navGroups = [
+    {
+      label: 'Operations',
+      items: [
+        { id: 'dashboard', label: 'Overview', icon: LayoutGrid },
+        { id: 'analytics', label: 'Carrier Analytics', icon: BarChart3 },
+        { id: 'calculator', label: 'Lane Quote Calculator', icon: Calculator },
+        { id: 'calc-history', label: 'Quote Ledger', icon: Receipt },
+      ],
+    },
+    {
+      label: 'Tariff Schedules',
+      items: [
+        { id: 'upload', label: 'Rate Card Ingestion', icon: Upload },
+        {
+          id: 'history',
+          label: 'Carrier Schedules',
+          icon: FileSpreadsheet,
+          count: pendingReviews,
+        },
+      ],
+    },
+    {
+      label: 'System',
+      items: [
+        { id: 'settings', label: 'Extraction Engine', icon: SlidersHorizontal },
+        { id: 'profile', label: 'Organization', icon: Building2 },
+      ],
+    },
   ];
 
+  const handleNavClick = (tabId) => {
+    setActiveTab(tabId);
+    if (onCloseMobile) onCloseMobile();
+  };
+
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
       {/* Brand Header */}
       <div className="sidebar-header">
-        <div className="logo-badge">
-          <Ship size={22} />
+        <div className="sidebar-brand">
+          <div className="logo-mark">
+            <Layers size={15} strokeWidth={2} />
+          </div>
+          <div className="logo-text-group">
+            <div className="logo-title">RatePilot</div>
+            <div className="logo-subtitle">Freight Rate Operations</div>
+          </div>
         </div>
-        <div className="logo-text">
-          <h2>RatePilot AI</h2>
-          <span>Carrier Rate Card SaaS</span>
-        </div>
+        {mobileOpen && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs mobile-menu-btn"
+            onClick={onCloseMobile}
+            aria-label="Close navigation"
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
 
       {/* Navigation List */}
-      <nav className="sidebar-nav">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-item ${isActive ? 'active' : ''}`}
-              onClick={() => setActiveTab(item.id)}
-              style={{ width: '100%', textAlign: 'left', background: 'none' }}
-            >
-              <Icon size={18} />
-              <span style={{ flex: 1 }}>{item.label}</span>
-              {item.badge && (
-                <span
-                  style={{
-                    background: 'rgba(56, 189, 248, 0.15)',
-                    color: '#38bdf8',
-                    padding: '2px 6px',
-                    borderRadius: '4px',
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  {item.badge}
-                </span>
-              )}
-              {item.count > 0 && (
-                <span
-                  style={{
-                    background: 'rgba(245, 158, 11, 0.2)',
-                    color: '#fbbf24',
-                    padding: '2px 7px',
-                    borderRadius: '10px',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                  }}
-                  title={`${item.count} items need manual review`}
-                >
-                  {item.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav className="sidebar-nav" aria-label="Main navigation">
+        {navGroups.map((group) => (
+          <div key={group.label}>
+            <div className="nav-section-label">{group.label}</div>
+            <div className="nav-group">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  activeTab === item.id ||
+                  (item.id === 'history' && activeTab === 'details');
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`nav-item ${isActive ? 'active' : ''}`}
+                    onClick={() => handleNavClick(item.id)}
+                  >
+                    <Icon size={16} strokeWidth={1.75} />
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {item.label}
+                    </span>
+                    {item.count > 0 && (
+                      <span
+                        className="nav-count-pill"
+                        title={`${item.count} rate tiers require review`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      {/* Quick Status / AI Engine Active Card */}
-      <div style={{ padding: '14px', margin: '0 12px 14px', background: 'rgba(2, 132, 199, 0.08)', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.15)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <Sparkles size={14} color="#38bdf8" />
-          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#38bdf8' }}>Multi-Modal Engine</span>
-        </div>
-        <p style={{ fontSize: '0.72rem', color: '#94a3b8', lineHeight: 1.4 }}>
-          PDF, Excel, CSV & OCR with confidence flagging ready.
-        </p>
-      </div>
-
-      {/* User Footer */}
+      {/* Organization Footer */}
       <div className="sidebar-footer">
-        <div className="user-profile-badge" onClick={() => setActiveTab('profile')}>
-          <div className="user-avatar">LP</div>
-          <div className="user-info" style={{ overflow: 'hidden' }}>
-            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Logistics Admin
+        <button
+          type="button"
+          className="org-switcher-btn"
+          onClick={() => handleNavClick('profile')}
+        >
+          <div className="org-avatar">AG</div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                fontSize: '12.5px',
+                fontWeight: 600,
+                color: 'var(--text-primary)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              Apex Global Freight
             </div>
-            <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Enterprise Tier</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              Procurement Desk
+            </div>
           </div>
-        </div>
+        </button>
       </div>
     </aside>
   );

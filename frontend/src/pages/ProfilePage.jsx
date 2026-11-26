@@ -1,15 +1,5 @@
 import React, { useState } from 'react';
-import { 
-  Building2, 
-  ShieldCheck, 
-  FileSpreadsheet, 
-  Mail, 
-  Globe, 
-  Save,
-  CheckCircle2,
-  Ship,
-  Truck
-} from 'lucide-react';
+import { Building2, ShieldCheck, Save } from 'lucide-react';
 
 export default function ProfilePage({ onNotify }) {
   const [profile, setProfile] = useState({
@@ -24,30 +14,37 @@ export default function ProfilePage({ onNotify }) {
 
   const handleSave = (e) => {
     e.preventDefault();
-    onNotify('Logistics organization profile updated!', 'success');
+    onNotify('Organization profile preferences saved', 'success');
   };
 
   return (
-    <div className="page-content" style={{ maxWidth: '850px' }}>
-      <div style={{ marginBottom: '28px' }}>
-        <h2 style={{ fontSize: '1.5rem', marginBottom: '6px' }}>Organization Logistics Profile</h2>
-        <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>
-          Configure enterprise freight procurement preferences and rate management policies.
-        </p>
+    <div className="page-content" style={{ maxWidth: '860px' }}>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Organization Profile</h1>
+          <p className="page-subtitle">
+            Manage shipper entity metadata, export defaults, and rate verification governance.
+          </p>
+        </div>
       </div>
 
       <form onSubmit={handleSave}>
-        {/* Enterprise Details */}
-        <div className="card" style={{ marginBottom: '24px' }}>
+        <div className="card" style={{ marginBottom: '16px' }}>
           <div className="card-header">
             <h3 className="card-title">
-              <Building2 size={18} color="#38bdf8" />
-              <span>Shipper & Freight Forwarder Identity</span>
+              <Building2 size={15} />
+              <span>Entity & Operations Identity</span>
             </h3>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="form-group">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gap: '14px',
+            }}
+          >
+            <div>
               <label className="form-label">Company Name</label>
               <input
                 type="text"
@@ -57,7 +54,7 @@ export default function ProfilePage({ onNotify }) {
               />
             </div>
 
-            <div className="form-group">
+            <div>
               <label className="form-label">Logistics Division</label>
               <input
                 type="text"
@@ -67,8 +64,8 @@ export default function ProfilePage({ onNotify }) {
               />
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Team Role</label>
+            <div>
+              <label className="form-label">Operating Role</label>
               <input
                 type="text"
                 value={profile.role}
@@ -77,66 +74,66 @@ export default function ProfilePage({ onNotify }) {
               />
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Primary Notification Email</label>
+            <div>
+              <label className="form-label">Notification Email</label>
               <input
                 type="email"
                 value={profile.contact_email}
                 onChange={(e) => setProfile({ ...profile, contact_email: e.target.value })}
-                className="form-control"
+                className="form-control mono"
               />
             </div>
           </div>
         </div>
 
-        {/* Verification & Compliance Card */}
-        <div className="card" style={{ marginBottom: '24px' }}>
+        <div className="card" style={{ marginBottom: '18px' }}>
           <div className="card-header">
             <h3 className="card-title">
-              <ShieldCheck size={18} color="#10b981" />
-              <span>Procurement Governance & Compliance</span>
+              <ShieldCheck size={15} />
+              <span>Audit Governance & Export Policy</span>
             </h3>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={profile.require_human_verification}
-                onChange={(e) => setProfile({ ...profile, require_human_verification: e.target.checked })}
-                style={{ width: '18px', height: '18px', accentColor: '#0284c7' }}
+                onChange={(e) =>
+                  setProfile({ ...profile, require_human_verification: e.target.checked })
+                }
+                style={{ width: '16px', height: '16px', marginTop: '2px', accentColor: '#2563eb' }}
               />
               <div>
-                <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#f8fafc' }}>
-                  Require Human Review for Low-Confidence Tiers (&lt; 80%)
+                <div style={{ fontWeight: 500, fontSize: '13px', color: 'var(--text-primary)' }}>
+                  Require audit sign-off for flagged rate tiers (&lt; 80% confidence)
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-                  Prevents locking rate cards until all flagged lines have been reviewed or approved by a specialist.
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  Enforces manual verification of low-confidence extracted cells before locking carrier schedules.
                 </div>
               </div>
             </label>
 
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '14px' }}>
-              <label className="form-label">Default Export Preset</label>
+            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '14px' }}>
+              <label className="form-label">Default Export Format</label>
               <select
                 value={profile.auto_export_format}
                 onChange={(e) => setProfile({ ...profile, auto_export_format: e.target.value })}
                 className="form-control"
-                style={{ maxWidth: '300px' }}
+                style={{ maxWidth: '280px' }}
               >
-                <option value="excel">Styled Excel Workbook (.xlsx)</option>
-                <option value="csv">Standard CSV (.csv)</option>
-                <option value="json">Structured JSON Schema (.json)</option>
+                <option value="excel">Excel Workbook (.xlsx)</option>
+                <option value="csv">Comma-Separated Values (.csv)</option>
+                <option value="json">Structured JSON (.json)</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* Save Button */}
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button type="submit" className="btn btn-primary">
-            <Save size={16} />
-            <span>Save Profile Preferences</span>
+            <Save size={14} />
+            <span>Save Profile</span>
           </button>
         </div>
       </form>

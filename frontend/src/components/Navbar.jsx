@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { UploadCloud, Search, CheckCircle, RefreshCw } from 'lucide-react';
+import { Upload, RefreshCw, Menu, ChevronRight } from 'lucide-react';
 
-export default function Navbar({ activeTab, setActiveTab, onRefresh }) {
+export default function Navbar({ activeTab, setActiveTab, onRefresh, onOpenMobileMenu }) {
   const [isBackendHealthy, setIsBackendHealthy] = useState(true);
 
   useEffect(() => {
@@ -10,52 +10,59 @@ export default function Navbar({ activeTab, setActiveTab, onRefresh }) {
       .catch(() => setIsBackendHealthy(false));
   }, []);
 
-  const titles = {
-    dashboard: 'Executive Logistics Dashboard',
-    calculator: 'Freight Rate Calculator',
-    'calc-history': 'Calculation History & Quotes',
-    upload: 'Rate Card Ingestion & Extraction',
-    history: 'Rate Card Archive & Repository',
-    settings: 'AI & Extraction Engine Settings',
-    profile: 'Organization Logistics Profile',
-    details: 'Rate Card Review & Editor',
+  const routeMeta = {
+    dashboard: { section: 'Operations', title: 'Overview' },
+    analytics: { section: 'Operations', title: 'Carrier Analytics' },
+    calculator: { section: 'Operations', title: 'Lane Quote Calculator' },
+    'calc-history': { section: 'Operations', title: 'Quote Ledger' },
+    upload: { section: 'Tariff Schedules', title: 'Rate Card Ingestion' },
+    history: { section: 'Tariff Schedules', title: 'Carrier Schedules' },
+    details: {
+      section: 'Carrier Schedules',
+      parentTab: 'history',
+      title: 'Extraction Audit',
+    },
+    settings: { section: 'System', title: 'Extraction Engine' },
+    profile: { section: 'System', title: 'Organization' },
   };
+
+  const current = routeMeta[activeTab] || { section: 'Operations', title: 'Overview' };
 
   return (
     <header className="top-navbar">
-      <div>
-        <h1 style={{ fontSize: '1.2rem', fontWeight: 700 }}>{titles[activeTab] || 'Rate Card Extraction SaaS'}</h1>
-        <p style={{ fontSize: '0.78rem', color: '#64748b' }}>
-          Automated multi-carrier rate card parsing, review & exports
-        </p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            className="btn btn-outline btn-xs mobile-menu-btn"
+            onClick={onOpenMobileMenu}
+            aria-label="Open menu"
+            style={{ padding: '5px 7px' }}
+          >
+            <Menu size={16} />
+          </button>
+        )}
+
+        <nav className="topbar-breadcrumb" aria-label="Breadcrumb">
+          <button
+            type="button"
+            className="breadcrumb-root"
+            onClick={() => setActiveTab(current.parentTab || 'dashboard')}
+          >
+            {current.section}
+          </button>
+          <ChevronRight size={13} className="breadcrumb-sep" />
+          <span className="breadcrumb-current">{current.title}</span>
+        </nav>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-        {/* System Health Status Indicator */}
+      <div className="topbar-actions">
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '6px 12px',
-            background: 'rgba(255, 255, 255, 0.03)',
-            borderRadius: '20px',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            fontSize: '0.8rem',
-          }}
+          className="status-indicator-pill"
+          title={isBackendHealthy ? 'Backend API connected' : 'Backend API unreachable'}
         >
-          <span
-            style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              backgroundColor: isBackendHealthy ? '#10b981' : '#ef4444',
-              boxShadow: isBackendHealthy ? '0 0 8px #10b981' : '0 0 8px #ef4444',
-            }}
-          />
-          <span style={{ color: '#94a3b8' }}>
-            {isBackendHealthy ? 'Engine Connected' : 'API Offline'}
-          </span>
+          <span className={`status-dot ${isBackendHealthy ? 'online' : 'offline'}`} />
+          <span>{isBackendHealthy ? 'API Online' : 'API Offline'}</span>
         </div>
 
         {onRefresh && (
@@ -63,20 +70,20 @@ export default function Navbar({ activeTab, setActiveTab, onRefresh }) {
             type="button"
             className="btn btn-outline btn-sm"
             onClick={onRefresh}
-            title="Refresh dashboard data"
+            title="Sync workspace metrics"
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={13} />
+            <span>Sync</span>
           </button>
         )}
 
-        {/* Quick Upload Action */}
         <button
           type="button"
           className="btn btn-primary btn-sm"
           onClick={() => setActiveTab('upload')}
         >
-          <UploadCloud size={16} />
-          <span>Upload Rate Card</span>
+          <Upload size={13} />
+          <span>Ingest Rate Card</span>
         </button>
       </div>
     </header>

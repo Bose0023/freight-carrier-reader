@@ -1,63 +1,103 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 
-export default function ConfidenceBadge({ score = 100, fieldConfidences = null, showDetails = false }) {
+export default function ConfidenceBadge({ score = 100, fieldConfidences = null }) {
   const [isOpen, setIsOpen] = useState(false);
   const numScore = Number(score) || 0;
 
   let badgeClass = 'confidence-high';
-  let Icon = CheckCircle;
-  let label = 'High';
+  let Icon = CheckCircle2;
 
   if (numScore < 70) {
     badgeClass = 'confidence-low';
     Icon = ShieldAlert;
-    label = 'Low';
   } else if (numScore < 85) {
     badgeClass = 'confidence-medium';
     Icon = AlertTriangle;
-    label = 'Review';
   }
 
   return (
     <div style={{ position: 'relative', display: 'inline-block' }}>
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={(e) => {
+          if (fieldConfidences) {
+            e.stopPropagation();
+            setIsOpen(!isOpen);
+          }
+        }}
         className={`confidence-badge ${badgeClass}`}
-        style={{ cursor: fieldConfidences ? 'pointer' : 'default', border: 'none' }}
-        title={fieldConfidences ? "Click to view confidence details" : `Extraction Confidence: ${numScore.toFixed(1)}%`}
+        style={{ cursor: fieldConfidences ? 'pointer' : 'default' }}
+        title={
+          fieldConfidences
+            ? 'Inspect field-level confidence scores'
+            : `Confidence: ${numScore.toFixed(1)}%`
+        }
       >
-        <Icon size={12} />
+        <Icon size={11} />
         <span>{numScore.toFixed(0)}%</span>
       </button>
 
       {isOpen && fieldConfidences && Object.keys(fieldConfidences).length > 0 && (
         <div
+          onClick={(e) => e.stopPropagation()}
           style={{
             position: 'absolute',
             bottom: '100%',
             left: '50%',
             transform: 'translateX(-50%)',
-            marginBottom: '8px',
-            background: '#0f172a',
-            border: '1px solid rgba(255, 255, 255, 0.15)',
-            borderRadius: '8px',
-            padding: '10px 14px',
-            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.5)',
+            marginBottom: '6px',
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--radius-md)',
+            padding: '10px 12px',
+            boxShadow: 'var(--shadow-popover)',
             zIndex: 50,
-            minWidth: '200px',
-            fontSize: '0.8rem',
-            color: '#f8fafc',
+            minWidth: '210px',
+            fontSize: '12px',
+            color: 'var(--text-primary)',
           }}
         >
-          <div style={{ fontWeight: 600, borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '6px', marginBottom: '6px' }}>
-            Field Confidence Breakdown
+          <div
+            style={{
+              fontWeight: 600,
+              fontSize: '11px',
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              color: 'var(--text-secondary)',
+              borderBottom: '1px solid var(--border-color)',
+              paddingBottom: '6px',
+              marginBottom: '6px',
+            }}
+          >
+            Field Confidence
           </div>
           {Object.entries(fieldConfidences).map(([fKey, fVal]) => (
-            <div key={fKey} style={{ display: 'flex', justifyContent: 'space-between', margin: '4px 0' }}>
-              <span style={{ color: '#94a3b8', textTransform: 'capitalize' }}>{fKey.replace(/_/g, ' ')}:</span>
-              <span style={{ fontWeight: 600, color: fVal >= 85 ? '#34d399' : fVal >= 70 ? '#fbbf24' : '#f87171' }}>
+            <div
+              key={fKey}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '3px 0',
+                gap: '12px',
+              }}
+            >
+              <span style={{ color: 'var(--text-secondary)', textTransform: 'capitalize' }}>
+                {fKey.replace(/_/g, ' ')}
+              </span>
+              <span
+                className="mono tabular-nums"
+                style={{
+                  fontWeight: 600,
+                  color:
+                    fVal >= 85
+                      ? 'var(--success-text)'
+                      : fVal >= 70
+                      ? 'var(--warning-text)'
+                      : 'var(--danger-text)',
+                }}
+              >
                 {Number(fVal).toFixed(0)}%
               </span>
             </div>
@@ -65,17 +105,8 @@ export default function ConfidenceBadge({ score = 100, fieldConfidences = null, 
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            style={{
-              marginTop: '8px',
-              width: '100%',
-              background: '#1e293b',
-              border: 'none',
-              borderRadius: '4px',
-              color: '#94a3b8',
-              padding: '3px 0',
-              cursor: 'pointer',
-              fontSize: '0.75rem',
-            }}
+            className="btn btn-outline btn-xs"
+            style={{ marginTop: '8px', width: '100%' }}
           >
             Close
           </button>
