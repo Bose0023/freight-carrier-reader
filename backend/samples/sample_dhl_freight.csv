@@ -1,0 +1,21 @@
+DHL Freight - European Road Freight Rate Card
+Carrier,DHL Freight
+Service Level,LTL Economy
+Currency,EUR
+Effective Date,2024-02-01
+Expiry Date,2024-12-31
+Fuel Surcharge,12.8%
+Handling Fee,15.00
+Minimum Charge,45.00
+
+Origin,Destination,Weight Min,Weight Max,Weight Unit,Base Rate,Currency,Transit Time,Min Charge
+Frankfurt (DE),Paris (FR),0,100,kg,85.50,EUR,24-48 hrs,45.00
+Frankfurt (DE),Milan (IT),0,100,kg,110.00,EUR,48 hrs,50.00
+Frankfurt (DE),Madrid (ES),0,100,kg,165.00,EUR,72 hrs,60.00
+Frankfurt (DE),Warsaw (PL),0,100,kg,95.00,EUR,48 hrs,45.00
+Frankfurt (DE),Amsterdam (NL),0,100,kg,62.00,EUR,24 hrs,40.00
+Frankfurt (DE),Vienna (AT),0,100,kg,78.00,EUR,24-48 hrs,45.00
+Rotterdam (NL),Antwerp (BE),0,100,kg,48.00,EUR,24 hrs,35.00
+Rotterdam (NL),Hamburg (DE),0,100,kg,72.00,EUR,24 hrs,45.00
+Hamburg (DE),Copenhagen (DK),0,100,kg,88.00,EUR,24-48 hrs,50.00
+Lyon (FR),Barcelona (ES),0,100,kg,92.00,EUR,24-48 hrs,45.00
